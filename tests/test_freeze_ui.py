@@ -75,6 +75,44 @@ class InterfaceResponsivenessTests(unittest.TestCase):
         self.root.after(15, lambda: beats.append(True))
         self.pump(lambda: bool(beats), timeout=.5)
 
+    def test_ocr_model_refresh_respects_selection_and_updates_submission(self):
+        release = threading.Event()
+        self.addCleanup(release.set)
+        models = ["PaddleOCR-VL-1.10", "PaddleOCR-VL-1.8", "PP-StructureV3"]
+        def fetch(_latest):
+            release.wait(3)
+            return models, "AI Studio"
+
+        with patch.object(application, "fetch_ocr_models", side_effect=fetch) as request:
+            self.app.fetch_ocr_models_btn.invoke()
+            self.app.refresh_ocr_models()
+            self.assertTrue(self.app.fetch_ocr_models_btn.instate(["disabled"]))
+            self.app.model_combo.set("PP-StructureV3")
+            self.app.model_combo.event_generate("<<ComboboxSelected>>")
+            release.set()
+            self.pump(lambda: "ocr_models" not in self.app.background_jobs)
+            request.assert_called_once()
+        self.assertFalse(self.app.follow_latest_var.get())
+        self.assertEqual(self.app.config.model, "PP-StructureV3")
+        self.assertEqual(list(self.app.model_combo.cget("values")), models)
+        self.app.follow_latest_check.invoke()
+        self.assertEqual(self.app.config.model, models[0])
+        self.app.change_ui_language("en")
+        self.assertEqual(self.app.follow_latest_check.cget("text"), "Use latest recommended model")
+        with patch.object(application, "fetch_ocr_models", side_effect=RuntimeError("offline")):
+            self.app.fetch_ocr_models_btn.invoke()
+            self.pump(lambda: "ocr_models" not in self.app.background_jobs)
+        self.assertFalse(self.app.fetch_ocr_models_btn.instate(["disabled"]))
+        self.assertEqual(self.app.config.ocr_models, models)
+        pdf = self.directory / "sample.pdf"
+        pdf.write_bytes(b"%PDF-test")
+        response = Mock(status_code=200)
+        response.json.return_value = {"code": 0, "data": {"jobId": "fixture"}}
+        with patch.object(application.requests, "post", return_value=response) as submit:
+            application.submit_document_job_once(pdf, "sample-key", self.app.config.model,
+                                                 "batch", application.DEFAULT_BASE_URL, 1)
+        self.assertEqual(submit.call_args.kwargs["data"]["model"], models[0])
+
     def stage(self):
         exe = self.directory / 'old.exe'
         exe.write_bytes(pe_payload())

@@ -348,17 +348,15 @@ class WorkspaceLayout:
         app.output_entry, _ = path_field(body, 1, tr('Markdown 输出文件夹'), app.output_var, app.choose_output_dir)
         options, body = card(page, tr('02   处理选项'))
         options.grid(row=1, column=0, sticky="ew", padx=20, pady=(0, 12))
-        line = ResponsiveForm(body)
-        line.grid(row=0, column=0, sticky="ew", pady=(0, 6))
-        app.model_combo = ttk.Combobox(line, textvariable=app.model_var, values=models, state="readonly")
-        line.add(tr('OCR 模型'), app.model_combo)
-        for row, text, variable in ((1, tr('包括子文件夹'), app.recursive_var), (2, tr('保留子文件夹结构'), app.preserve_var),
-                                     (3, tr('覆盖已有 Markdown'), app.overwrite_var), (4, tr('使用 LLM 核验 OCR 质量'), app.llm_review_var),
-                                     (5, tr('自动检测外文并翻译'), app.literature.auto_translate)):
+        for row, (text, variable) in enumerate((
+            (tr('包括子文件夹'), app.recursive_var), (tr('保留子文件夹结构'), app.preserve_var),
+            (tr('覆盖已有 Markdown'), app.overwrite_var), (tr('使用 LLM 核验 OCR 质量'), app.llm_review_var),
+            (tr('自动检测外文并翻译'), app.literature.auto_translate),
+        )):
             AdaptiveCheckbutton(body, text=text, variable=variable).grid(row=row, column=0, sticky="ew")
         self.ocr_quality_group = ttk.LabelFrame(body, text=tr("自动翻译核对设置（两入口共用）"), padding=10)
         self.ocr_quality_group.columnconfigure(0, weight=1)
-        self.ocr_quality_group.grid(row=6, column=0, sticky="ew", pady=(8, 0))
+        self.ocr_quality_group.grid(row=5, column=0, sticky="ew", pady=(8, 0))
         self.ocr_quality_panel = quality_controls(self.ocr_quality_group, app.literature)
         self.ocr_quality_panel.grid(row=0, column=0, sticky="ew")
         ttk.Button(self.ocr_quality_group, text=tr("配置翻译与裁决模型"),
@@ -370,11 +368,26 @@ class WorkspaceLayout:
                 self.ocr_quality_group.grid_remove()
         app.literature.auto_translate.trace_add("write", sync_quality_options)
         sync_quality_options()
-        AdaptiveLabel(body, text=tr('大于 50MB 的 PDF 会自动拆分并合并结果。'), style="Hint.TLabel").grid(row=7, column=0, sticky="ew", pady=(8, 0))
+        AdaptiveLabel(body, text=tr('大于 50MB 的 PDF 会自动拆分并合并结果。'), style="Hint.TLabel").grid(row=6, column=0, sticky="ew", pady=(8, 0))
         service, body = card(page, tr('03   处理服务'))
         service.grid(row=2, column=0, sticky="ew", padx=20, pady=(0, 20))
-        AdaptiveLabel(body, textvariable=app.token_state_var, style="Card.TLabel").grid(row=0, column=0, sticky="ew", pady=5)
-        ttk.Button(body, text=tr('配置 OCR 与核验'), command=lambda: self.show_settings(0)).grid(row=1, column=0, sticky="w", pady=5)
+        line = ResponsiveForm(body)
+        line.grid(row=0, column=0, sticky="ew", pady=(0, 6))
+        app.model_combo = ttk.Combobox(line, textvariable=app.model_var, values=models, state="readonly")
+        line.add(tr('OCR 模型'), app.model_combo)
+        app.model_combo.bind("<<ComboboxSelected>>", app.select_ocr_model)
+        model_actions = ttk.Frame(body, style="Paper.TFrame")
+        model_actions.grid(row=1, column=0, sticky="ew", pady=(0, 4))
+        model_actions.columnconfigure(0, weight=1)
+        app.follow_latest_check = ttk.Checkbutton(model_actions, text=tr("跟随最新推荐"),
+            variable=app.follow_latest_var, command=app.select_ocr_model)
+        app.follow_latest_check.grid(row=0, column=0, sticky="w")
+        HoverTip(app.follow_latest_check, lambda: app.config.ocr_models[0])
+        app.fetch_ocr_models_btn = ttk.Button(model_actions, text=tr("拉取 OCR 模型列表"),
+                                              command=app.refresh_ocr_models)
+        app.fetch_ocr_models_btn.grid(row=1, column=0, sticky="w", pady=(2, 4))
+        AdaptiveLabel(body, textvariable=app.token_state_var, style="Card.TLabel").grid(row=2, column=0, sticky="ew", pady=5)
+        ttk.Button(body, text=tr('配置 OCR 与核验'), command=lambda: self.show_settings(0)).grid(row=3, column=0, sticky="w", pady=5)
         self.forms.append((page, files, options, service))
 
     def build_settings(self, controls, saved, fetch, test):

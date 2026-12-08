@@ -76,6 +76,54 @@ class ApplicationRuntimeTests(unittest.TestCase):
                 self.assertEqual(json.loads((root / "config.json").read_text())["token"], "saved-token")
             self.assertEqual(len(list(root.iterdir())), 1)
 
+    def test_ocr_catalog_uses_the_hosted_model_parameter_and_numeric_versions(self):
+        document = """<table><tr><td>local</td><td>PaddleOCR-VL-11</td></tr>
+            <tr><td><code>model</code></td><td>PP-OCRv6、<b>PaddleOCR-VL-1.8</b>、
+            PaddleOCR-VL-1.10、PaddleOCR-VL-1.10、PP-StructureV3、
+            PaddleOCR-VL-9-self-hosted</td></tr></table>"""
+        response = application.requests.Response()
+        response.status_code, response._content = 200, document.encode()
+        response._content_consumed = True
+        with patch.object(application.requests, "get", return_value=response) as get:
+            models, source = application.fetch_ocr_models()
+        self.assertEqual((models, source), (["PaddleOCR-VL-1.10", "PaddleOCR-VL-1.8", "PP-StructureV3"], "AI Studio"))
+        get.assert_called_once_with(application.OCR_API_DOC, timeout=(4, 8))
+
+    def test_stale_or_unavailable_catalog_falls_back_to_hosted_document_models(self):
+        table = """| Text Recognition | `PP-OCRv6` |
+| Document Parsing | `PP-StructureV3` |
+| Large Model Document Parsing | `PaddleOCR-VL-1.8` (AI Studio default), `PaddleOCR-VL-2.0` (self-hosted) |"""
+        for primary in ("<tr><td>model</td><td>PaddleOCR-VL-1.6</td></tr>", "<html></html>"):
+            responses = []
+            for document in (primary, table):
+                response = application.requests.Response()
+                response.status_code, response._content = 200, document.encode()
+                response._content_consumed = True
+                responses.append(response)
+            with patch.object(application.requests, "get", side_effect=responses):
+                self.assertEqual(application.fetch_ocr_models(), (["PaddleOCR-VL-1.8", "PP-StructureV3"], "Dify"))
+        with patch.object(application.requests, "get", side_effect=application.requests.Timeout("offline")):
+            with self.assertRaisesRegex(RuntimeError, "offline"):
+                application.fetch_ocr_models()
+
+    def test_pinned_and_recommended_ocr_models_survive_restart(self):
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(application, "CONFIG_DIR", Path(directory)), \
+                patch.object(application, "CONFIG_PATH", Path(directory) / "config.json"):
+            cfg = application.load_config()
+            self.assertTrue(cfg.follow_latest_ocr_model)
+            self.assertEqual(cfg.model, "PaddleOCR-VL-1.8")
+            application.CONFIG_PATH.write_text(json.dumps({"model": "PaddleOCR-VL-1.6"}))
+            cfg = application.load_config()
+            self.assertFalse(cfg.follow_latest_ocr_model)
+            self.assertEqual(cfg.model, "PaddleOCR-VL-1.6")
+            cfg.ocr_models.append("PaddleOCR-VL-1.10")
+            application.save_config(cfg)
+            self.assertEqual(application.load_config().model, "PaddleOCR-VL-1.6")
+            cfg.follow_latest_ocr_model = True
+            application.save_config(cfg)
+            self.assertEqual(application.load_config().model, "PaddleOCR-VL-1.10")
+
     def test_model_requests_close_responses_on_parse_failure(self):
         response = Mock(ok=True)
         response.json.return_value = {"data": [], "choices": []}

@@ -12,7 +12,7 @@ PaddleOCR PDF -> Markdown 批处理图形化工具
 7. 新增“修复JSON为MD”功能，可把已有 .json/.jsonl/.raw.json 修复成可直接使用的 .md。
 8. 超过 50MB 的 PDF 自动按页拆分，逐段 OCR 后合并为一个 .md 和一个 .json。
 9. Access Token / API Key 保存到用户目录配置文件，不需要每次输入。
-10. 默认模型保留 PaddleOCR-VL-1.6。
+10. 可刷新在线文档解析模型目录，并跟随最新推荐或手动选择模型。
 11. 图形界面随窗口大小自适应。
 12. 文件总进度实时显示文件总数、当前序号和整体百分比；大文件额外显示分段进度。
 13. 内置统一应用图标，覆盖 EXE 文件、程序窗口、任务栏及 Alt+Tab 图标。
@@ -62,7 +62,7 @@ except Exception:  # pragma: no cover - 运行时给用户明确提示
     PdfWriter = None  # type: ignore
 
 APP_NAME = "文献处理软件"
-APP_VERSION = "26.10.31.01"
+APP_VERSION = "26.12.8.01"
 CONFIG_DIR = Path(os.environ.get("APPDATA", str(Path.home()))) / "PaddleOCRBatchGUI"
 CONFIG_PATH = CONFIG_DIR / "config.json"
 LOG_FILE_NAME = "paddleocr_batch_log.txt"
@@ -86,8 +86,15 @@ MIN_WORDS_OR_CJK_PER_PAGE = 150
 MAX_OCR_QUALITY_ATTEMPTS = 3
 OCR_QUALITY_WARNING = "请核验原件字数，PaddleOCR返回结果可能存在问题。"
 
-DEFAULT_MODEL = "PaddleOCR-VL-1.6"
+OCR_API_DOC = "https://ai.baidu.com/ai-doc/AISTUDIO/fml7mozw5"
+DIFY_OCR_DOC = "https://raw.githubusercontent.com/langgenius/dify-official-plugins/main/tools/paddleocr/README.md"
+DOCUMENT_MODEL_ID = re.compile(
+    r"(?<![A-Za-z0-9_.-])(?:PaddleOCR-VL(?:-[0-9]+(?:\.[0-9]+)*)?|PP-StructureV[0-9]+(?:\.[0-9]+)*)"
+    r"(?![A-Za-z0-9_-]|\.[0-9])"
+)
+DEFAULT_MODEL = "PaddleOCR-VL-1.8"
 MODEL_CHOICES = [
+    DEFAULT_MODEL,
     "PaddleOCR-VL-1.6",
     "PaddleOCR-VL-1.5",
     "PaddleOCR-VL",
@@ -442,6 +449,8 @@ class AppConfig:
     llm_model: str = ""
     literature: dict[str, Any] = field(default_factory=dict)
     ui_language: str = "zh"
+    ocr_models: list[str] = field(default_factory=lambda: list(MODEL_CHOICES))
+    follow_latest_ocr_model: bool = True
 
 
 class PaddleOCRAPIError(RuntimeError):
@@ -783,6 +792,60 @@ def process_split_pdf_async(
     return merged_markdown, merged_json
 
 
+def sorted_ocr_models(names: Iterable[str]) -> list[str]:
+    def ranking(name):
+        version = tuple(int(part) for part in re.findall(r"[0-9]+", name))
+        return (name.startswith("PaddleOCR-VL"), version, name)
+
+    return sorted({name for name in names if isinstance(name, str) and len(name) <= 80
+                   and DOCUMENT_MODEL_ID.fullmatch(name)}, key=ranking, reverse=True)
+
+
+def _aistudio_document_models(document):
+    # Only the jobs API's "model" parameter describes valid submission IDs.
+    # Examples, navigation links and other parameter tables also mention models.
+    models = []
+    for row in re.findall(r"<tr\b[^>]*>(.*?)</tr\s*>", document, re.I | re.S):
+        cells = re.findall(r"<t[dh]\b[^>]*>(.*?)</t[dh]\s*>", row, re.I | re.S)
+        text = [re.sub(r"<[^>]+>", "", cell).replace("&nbsp;", " ").strip() for cell in cells]
+        if text and text[0].lower() == "model":
+            models.extend(DOCUMENT_MODEL_ID.findall(" ".join(text[1:])))
+    return sorted_ocr_models(models)
+
+
+def _dify_document_models(document):
+    # The plugin distinguishes hosted models and self-hosted deployments in the same table.
+    models = []
+    for line in document.splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) == 2 and cells[0] in ("Document Parsing", "Large Model Document Parsing"):
+            for option in cells[1].split(","):
+                if "self-hosted" not in option.lower():
+                    models.extend(re.findall(r"`([^`]+)`", option))
+    return sorted_ocr_models(models)
+
+
+def fetch_ocr_models(latest_known: str = DEFAULT_MODEL) -> tuple[list[str], str]:
+    require_requests()
+    errors = []
+    for source, url, parse in (("AI Studio", OCR_API_DOC, _aistudio_document_models),
+                               ("Dify", DIFY_OCR_DOC, _dify_document_models)):
+        try:
+            with requests.get(url, timeout=(4, 8)) as response:
+                response.raise_for_status()
+                models = parse(response.content.decode("utf-8-sig"))
+            if models:
+                # Some documentation revisions only show an older example in the model row.
+                if sorted_ocr_models([models[0], latest_known])[0] == models[0]:
+                    return models, source
+                errors.append(f"{source} · {tr('目录早于已知推荐型号')}")
+            else:
+                errors.append(f"{source} · {tr('未找到文档解析模型')}")
+        except (requests.RequestException, UnicodeError) as exc:
+            errors.append(f"{source} · {exc}")
+    raise RuntimeError(" / ".join(errors))
+
+
 def load_config() -> AppConfig:
     if CONFIG_PATH.exists():
         try:
@@ -790,8 +853,15 @@ def load_config() -> AppConfig:
             defaults = AppConfig().__dict__
             cfg = AppConfig(**{**defaults, **{key: value for key, value in data.items() if key in defaults}})
             cfg.__dict__.update({key: value for key, value in data.items() if key not in defaults})
-            if cfg.model not in MODEL_CHOICES:
-                cfg.model = DEFAULT_MODEL
+            cached = cfg.ocr_models if isinstance(cfg.ocr_models, list) else []
+            cfg.ocr_models = sorted_ocr_models(cached) or list(MODEL_CHOICES)
+            # Old settings recorded the selected ID but did not distinguish a manual choice.
+            if "follow_latest_ocr_model" not in data:
+                cfg.follow_latest_ocr_model = "model" not in data
+            if cfg.model not in cfg.ocr_models:
+                cfg.follow_latest_ocr_model = True
+            if cfg.follow_latest_ocr_model:
+                cfg.model = cfg.ocr_models[0]
             if not cfg.base_url:
                 cfg.base_url = DEFAULT_BASE_URL
             return cfg
@@ -1218,7 +1288,7 @@ def is_rate_limit_error(data: dict[str, Any], status_code: Optional[int] = None)
 
 
 def build_optional_payload(model_name: str) -> dict[str, Any]:
-    if model_name == "PP-StructureV3":
+    if model_name.startswith("PP-StructureV"):
         return {
             "useTableRecognition": True,
             "useFormulaRecognition": True,
@@ -2065,8 +2135,6 @@ class PaddleOCRBatchGUI:
         self.log_history = []
         self.log_sizes = []
         self.log_characters = 0
-        if self.config.model not in MODEL_CHOICES:
-            self.config.model = DEFAULT_MODEL
         self.log_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
         self.worker_thread: Optional[threading.Thread] = None
         self.check_thread: Optional[threading.Thread] = None
@@ -2080,7 +2148,8 @@ class PaddleOCRBatchGUI:
 
         self.input_var = tk.StringVar(value=self.config.input_dir)
         self.output_var = tk.StringVar(value=self.config.output_dir)
-        self.model_var = tk.StringVar(value=self.config.model or DEFAULT_MODEL)
+        self.model_var = tk.StringVar(value=self.config.model)
+        self.follow_latest_var = tk.BooleanVar(value=self.config.follow_latest_ocr_model)
         self.recursive_var = tk.BooleanVar(value=self.config.recursive)
         self.preserve_var = tk.BooleanVar(value=self.config.preserve_subfolders)
         self.overwrite_var = tk.BooleanVar(value=self.config.overwrite)
@@ -2162,10 +2231,43 @@ class PaddleOCRBatchGUI:
         return tr('已保存 Access Token/API Key') if self.config.token else tr('尚未保存 Access Token/API Key')
 
     def _build_ui(self) -> None:
-        WorkspaceLayout(self, MODEL_CHOICES, fetch_openai_compatible_models, check_openai_compatible_api,
+        WorkspaceLayout(self, self.config.ocr_models, fetch_openai_compatible_models, check_openai_compatible_api,
                         APP_VERSION, resource_path(APP_ICON_PNG_NAME))
         self.log(tr('欢迎使用文献处理软件。选择文件夹即可开始；连接服务请打开偏好设置。'))
         self.log(tr('当前版本：{arg0}。OCR、翻译与质量检查的结果将在这里显示。', arg0=APP_VERSION))
+
+    def select_ocr_model(self, event=None):
+        if event is not None:  # A choice from the combobox pins that exact ID.
+            self.follow_latest_var.set(False)
+        if self.follow_latest_var.get():
+            self.model_var.set(self.config.ocr_models[0])
+        self.config.follow_latest_ocr_model = self.follow_latest_var.get()
+        self.config.model = self.model_var.get()
+        save_config(self.config)
+
+    def refresh_ocr_models(self):
+        if self._update_in_progress() or "ocr_models" in self.background_jobs:
+            return
+
+        def completed(result):
+            models, source = result
+            self.fetch_ocr_models_btn.state(["!disabled"])
+            self.config.ocr_models = models
+            self.model_combo.configure(values=models)
+            if self.model_var.get() not in models:
+                self.follow_latest_var.set(True)
+            self.select_ocr_model()
+            self.log(tr("已从 {arg0} 获取 {arg1} 个 OCR 模型，推荐 {arg2}。",
+                        arg0=source, arg1=len(models), arg2=models[0]))
+
+        def failed(error):
+            self.fetch_ocr_models_btn.state(["!disabled"])
+            self.log(tr("OCR 模型目录刷新失败，已保留当前列表和选择。{arg0}", arg0=error))
+
+        latest_known = self.config.ocr_models[0]
+        if self.run_background("ocr_models", lambda: fetch_ocr_models(latest_known), completed, failed):
+            self.fetch_ocr_models_btn.state(["disabled"])
+            self.log(tr("正在拉取 OCR 模型目录……"))
 
     def _refresh_file_progress_display(self) -> None:
         total = max(int(self.total_files), 0)
