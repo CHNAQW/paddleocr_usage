@@ -125,7 +125,7 @@ class InterfaceResponsivenessTests(unittest.TestCase):
     def test_install_handoff_does_not_block_tk_and_closes_only_after_acknowledgement(self):
         panel = self.stage()
         release = threading.Event()
-        def handoff(*_):
+        def handoff(*_, **_kwargs):
             release.wait(2)
         try:
             with patch.object(update_ui, 'launch_install', side_effect=handoff), \
@@ -229,7 +229,7 @@ class InterfaceResponsivenessTests(unittest.TestCase):
                 self.heartbeat()
                 self.assertTrue(self.c.thread.is_alive())
                 release.set()
-                self.pump(lambda: not self.c.thread.is_alive() and self.c.events.empty())
+                self.pump(lambda: self.c.thread is None and self.c.events.empty())
                 self.notice.assert_not_called()
         finally:
             release.set()
@@ -247,6 +247,61 @@ class InterfaceResponsivenessTests(unittest.TestCase):
             self.assertEqual(notice.call_count, 2)
         self.assertIsNone(self.c.thread)
         self.app.background_jobs.clear()
+
+    def test_stop_ocr_review_from_translation_page_during_response_cleanup(self):
+        for name in ('first.pdf', 'second.pdf'):
+            (self.directory / name).write_bytes(b'fixture')
+        output = self.directory / 'ocr'
+        self.app.input_var.set(str(self.directory))
+        self.app.output_var.set(str(output))
+        self.app.config.token = 'ocr-token'
+        self.app.llm_review_var.set(True)
+        self.app.llm_api_key_var.set('fixture-key')
+        self.app.llm_model_var.set('fixture-model')
+        entered, release, closed = (threading.Event() for _ in range(3))
+
+        def close():
+            entered.set()
+            release.wait(5)
+            closed.set()
+
+        response = Mock(ok=True, close=close)
+        response.json.return_value = {'choices': [{'message': {'content': '{"has_problem": false}'}}]}
+        markdown = 'Readable OCR text. ' * 160
+        done = {'data': {'state': 'done', 'pageCount': 1, 'markdown': {'text': markdown}}}
+        try:
+            with patch.object(application, 'submit_document_job_with_retry',
+                              return_value={'data': {'jobId': 'fixture-job'}}) as submit, \
+                    patch.object(application, 'poll_job_with_retries', return_value=done), \
+                    patch.object(application.requests, 'post', return_value=response), \
+                    patch.object(application.messagebox, 'askyesno', return_value=True):
+                self.app.start_btn.invoke()
+                self.pump(entered.is_set)
+                self.app.notebook.select(1)
+                self.root.update()
+                self.assertTrue(self.app.stop_btn.winfo_ismapped())
+                worker = self.app.worker_thread
+                self.app.stop_btn.invoke()
+                worker.join(timeout=1)
+                self.assertFalse(worker.is_alive())
+                with patch.object(application.messagebox, 'showwarning') as warning, \
+                        patch.object(self.app, '_choose_markdown_files') as choose:
+                    self.app.manual_llm_check()
+                    warning.assert_called_once()
+                    choose.assert_not_called()
+                self.pump(lambda: self.app.worker_thread is None and self.app.log_queue.empty(), timeout=1)
+                self.assertFalse(closed.is_set())
+                self.assertEqual(str(self.app.stop_btn.cget('state')), 'disabled')
+                self.assertIn('已停止', self.app.status_var.get())
+                self.assertIn(markdown.strip(), (output / 'first.md').read_text(encoding='utf-8'))
+                self.assertFalse((output / 'first.llm-review.json').exists())
+                submit.assert_called_once()
+        finally:
+            release.set()
+            if self.app.worker_thread:
+                self.app.worker_thread.join(timeout=1)
+        self.assertTrue(closed.wait(1))
+        self.assertFalse((output / 'first.llm-review.json').exists())
 
     def test_force_automatic_settings_are_shared_saved_bilingual_and_snapshotted(self):
         self.c.force_auto.set(True)

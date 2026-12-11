@@ -113,7 +113,7 @@ class UpdatePanelTests(unittest.TestCase):
             actions.append("close")
         with patch.object(update_ui.messagebox, "askyesno", return_value=True), \
                 patch.object(self.app, "save_current_config", side_effect=lambda: actions.append("save")), \
-                patch.object(update_ui, "launch_install", side_effect=lambda *args: actions.append("launch")), \
+                patch.object(update_ui, "launch_install", side_effect=lambda *args, **kwargs: actions.append("launch")), \
                 patch.object(self.root, "destroy", side_effect=close):
             self.panel.install()
             self.wait_worker()
@@ -187,106 +187,210 @@ class UpdatePanelTests(unittest.TestCase):
         self.panel.cancel_automatic_timer()
         self.panel.run_automatic()
 
-    def test_automatic_checks_are_opt_in_and_preferences_persist(self):
-        self.assertFalse(self.panel.automatic.get())
+    def wait_startup_check(self):
+        checking = str(update_ui.tr("正在检查 GitHub 新版……"))
+        deadline = time.monotonic() + 3
+        while self.panel.startup_details.get() == checking and time.monotonic() < deadline:
+            self.root.update()
+            time.sleep(.01)
+        self.assertNotEqual(self.panel.startup_details.get(), checking)
+
+    def test_startup_check_defaults_to_on_and_can_be_disabled(self):
+        self.assertTrue(self.panel.automatic.get())
+        self.panel.schedule_automatic()
+        self.assertIsNotNone(self.panel.auto_timer)
+        self.panel.channel.set("最新代码（main）")
+        self.panel.automatic.set(False)
         self.assertIsNone(self.panel.auto_timer)
         with patch.object(update_ui, "check_github_update") as check:
             self.start_automatic_now()
         check.assert_not_called()
-        self.panel.channel.set("最新代码（main）")
+        self.assertEqual(self.app.literature.config_data()["updates"], {"release_on_startup": False, "channel": "main"})
         self.panel.automatic.set(True)
         self.assertIsNotNone(self.panel.auto_timer)
-        self.assertEqual(self.app.literature.config_data()["updates"], {"automatic": True, "channel": "main"})
-        self.panel.automatic.set(False)
-        self.assertIsNone(self.panel.auto_timer)
 
-    def test_saved_auto_channel_is_restored_and_old_configs_remain_off(self):
+    def test_legacy_preferences_enable_release_check_and_new_opt_out_persists(self):
         from tkinter import ttk
-        for saved, enabled, channel in (({}, False, "release"), ({"automatic": "false"}, False, "release"),
-                                        ({"automatic": True, "channel": "main"}, True, "main")):
+        for saved, enabled, channel in (({}, True, "release"), ({"automatic": False, "channel": "main"}, True, "main"),
+                                        ({"release_on_startup": False, "channel": "main"}, False, "main")):
             with self.subTest(saved=saved):
                 app = Mock(root=self.root, config=Mock(literature={"updates": saved}))
                 parent = ttk.Frame(self.root)
                 panel = update_ui.UpdatePanel(parent, app, application.APP_VERSION)
-                self.assertEqual(panel.config_data(), {"automatic": enabled, "channel": channel})
+                panel.schedule_automatic()
+                self.assertEqual(panel.config_data(), {"release_on_startup": enabled, "channel": channel})
                 self.assertEqual(panel.auto_timer is not None, enabled)
                 parent.destroy()
 
-    def test_automatic_check_only_notifies_for_both_channels_once(self):
-        for channel in ("正式发行版（Release）", "最新代码（main）"):
-            self.panel.online = None
-            self.panel.channel.set(channel)
-            self.panel.automatic.set(True)
-            self.panel.auto_checked = False
-            offer = updates.OnlineUpdate(self.next_version, "https://github.com/update.zip", "Changes", "https://github.com/release")
-            with patch.object(update_ui, "check_github_update", return_value=offer) as check, \
-                    patch.object(update_ui, "download_github_update") as download, patch.object(update_ui, "launch_install") as install:
-                self.start_automatic_now()
-                self.wait_worker()
-                self.start_automatic_now()
-            self.assertEqual(check.call_count, 1)
-            self.assertEqual(check.call_args.args[1], "main" if "main" in channel else "release")
-            download.assert_not_called()
+    def test_declining_startup_release_shows_github_notes_without_downloading(self):
+        notes = "Release changes.\n" * 100 + "Last GitHub release note."
+        offer = updates.OnlineUpdate(self.next_version, "https://github.com/update.zip", notes, "https://github.com/release")
+        with patch.object(update_ui, "check_github_update", return_value=offer) as check, \
+                patch.object(update_ui.messagebox, "askyesno", return_value=False) as prompt, \
+                patch.object(update_ui, "download_github_update") as download, patch.object(update_ui, "launch_install") as install:
+            self.start_automatic_now()
+            self.wait_startup_check()
+            self.start_automatic_now()
+            self.root.update()
+        check.assert_called_once()
+        self.assertEqual(check.call_args.args[:2], (application.APP_VERSION, "release"))
+        prompt.assert_called_once()
+        self.assertIn(application.APP_VERSION, str(prompt.call_args.args[1]))
+        self.assertIn(offer.version, str(prompt.call_args.args[1]))
+        self.assertIn(notes, str(prompt.call_args.kwargs["detail"]))
+        self.assertIn(offer.page, str(prompt.call_args.kwargs["detail"]))
+        self.assertEqual(prompt.call_args.kwargs["default"], "no")
+        download.assert_not_called()
+        install.assert_not_called()
+        self.assertIs(self.panel.online, offer)
+        self.assertIn(offer.version, self.panel.startup_details.get())
+        self.assertIn(offer.version, self.app.copyable_log_text())
+
+    def test_accepting_startup_release_opens_updates_and_stages_the_offered_version(self):
+        offer = updates.OnlineUpdate(self.next_version, "https://github.com/release.zip", "", "https://github.com/release")
+        self.panel.channel.set("最新代码（main）")
+        self.panel.source_mode.set("本地 ZIP 更新")
+        self.panel.executable = self.exe
+
+        def download(_offer, current_version, **kwargs):
+            return updates.import_package(self.zip, current_version, cache=self.folder / "cache", **kwargs)
+
+        with patch.object(update_ui, "check_github_update", return_value=offer), \
+                patch.object(update_ui.messagebox, "askyesno", return_value=True), \
+                patch.object(update_ui, "download_github_update", side_effect=download) as fetch, \
+                patch.object(update_ui, "launch_install") as install:
+            self.start_automatic_now()
+            self.wait_startup_check()
+            self.wait_worker()
+        fetch.assert_called_once()
+        self.assertIs(fetch.call_args.args[0], offer)
+        self.assertEqual(self.panel.staged.version, offer.version)
+        self.assertIs(self.panel.loaded_offer, offer)
+        self.assertEqual(self.panel.channel.get(), "正式发行版（Release）")
+        self.assertTrue(self.panel.install_button.instate(["!disabled"]))
+        self.assertTrue(self.app.workspace_layout.settings.winfo_viewable())
+        self.assertEqual(self.app.workspace_layout.settings_tabs.index("current"), 3)
+        install.assert_not_called()
+
+    def test_matching_release_can_update_only_the_exe_with_separate_confirmation(self):
+        version, older = application.APP_VERSION, "26.10.31.1"
+        self.panel.executable, self.panel.exe_version = self.exe, older
+        archive = updates.build_package(self.exe, version, self.folder)
+        release = {"tag_name": "v" + version, "body": "Release notes",
+                   "assets": [{"name": archive.name, "size": archive.stat().st_size}]}
+        response = Mock(headers={})
+        response.iter_content.return_value = [archive.read_bytes()]
+        with patch.object(updates, "_github_json", return_value=release), \
+                patch.object(updates, "_github_response", return_value=response), \
+                patch.object(updates, "update_cache", return_value=self.folder / "cache"), \
+                patch.object(update_ui.messagebox, "askyesno", side_effect=[True, False]) as prompt, \
+                patch.object(update_ui, "launch_install") as install:
+            self.start_automatic_now()
+            self.wait_startup_check()
+            self.wait_worker()
+            prompt.assert_called_once()
+            self.assertIn("EXE", str(prompt.call_args.args[0]))
+            self.assertIn(older, str(prompt.call_args.args[1]))
+            self.assertIn(version, str(prompt.call_args.args[1]))
+            self.assertIn("Release notes", str(prompt.call_args.kwargs["detail"]))
+            self.assertIn(older, self.panel.online_details.get())
+            self.assertIsInstance(self.panel.staged, updates.UpdatePackage)
+            self.assertIn("完整程序更新", self.panel.package_summary.get())
+            self.panel.install()
+            self.assertEqual(prompt.call_count, 2)
+            self.assertIn("EXE", str(prompt.call_args.args[1]))
             install.assert_not_called()
-            self.assertIs(self.panel.online, offer)
-            self.assertTrue(self.root.winfo_exists())
+
+    def test_version_label_and_copied_details_show_both_versions_in_both_languages(self):
+        from tkinter import ttk
+        parent = ttk.Frame(self.root)
+        with patch.object(update_ui, "running_executable", return_value=self.exe), \
+                patch.object(update_ui, "running_exe_version", return_value="26.10.31.1"):
+            panel = update_ui.UpdatePanel(parent, self.app, application.APP_VERSION)
+        for locale, caption in (("zh", "程序版本"), ("en", "App")):
+            self.app.change_ui_language(locale)
+            text = panel.version_label.source.get()
+            self.assertIn(caption, text)
+            self.assertIn(application.APP_VERSION, text)
+            self.assertIn("26.10.31.1", text)
+            with patch.object(update_ui, "copy_text") as copy:
+                panel.copy_details()
+            self.assertIn(text, copy.call_args.args[1])
+        parent.destroy()
 
     def test_auto_check_preserves_staged_package_and_manual_offer(self):
-        self.panel.automatic.set(True)
-        for attr in ("staged", "online"):
-            sentinel = Mock()
-            setattr(self.panel, attr, sentinel)
-            self.panel.auto_checked = False
-            with patch.object(update_ui, "check_github_update") as check:
-                self.start_automatic_now()
-            check.assert_not_called()
-            self.assertIs(getattr(self.panel, attr), sentinel)
-            setattr(self.panel, attr, None)
-
-    def test_auto_check_defers_while_busy_and_language_switch_does_not_repeat(self):
-        self.panel.automatic.set(True)
-        self.panel.thread = Mock(is_alive=Mock(return_value=True))
-        self.start_automatic_now()
-        self.assertIsNotNone(self.panel.auto_timer)
-        self.assertFalse(self.panel.auto_checked)
-        self.panel.thread = None
-        with patch.object(update_ui, "check_github_update", return_value=None) as check:
+        self.stage()
+        staged = self.panel.staged
+        prefix, build = self.next_version.rsplit(".", 1)
+        manual = updates.OnlineUpdate(f"{prefix}.{int(build) + 1:02d}", "https://github.com/main.zip", "", "")
+        release = updates.OnlineUpdate(self.next_version, "https://github.com/release.zip", "", "")
+        self.panel.online = manual
+        other_dialog = tk.Toplevel(self.root)
+        self.root.update()
+        other_dialog.grab_set()
+        with patch.object(update_ui, "check_github_update", return_value=release) as check, \
+                patch.object(update_ui.messagebox, "askyesno", return_value=False) as prompt:
             self.start_automatic_now()
-            self.wait_worker()
+            self.wait_startup_check()
+            prompt.assert_not_called()
+            other_dialog.destroy()
+            self.root.after_cancel(self.panel.pending)
+            self.panel.poll()
+            prompt.assert_called_once()
+        check.assert_called_once()
+        self.assertIs(self.panel.staged, staged)
+        self.assertIs(self.panel.online, manual)
+        self.assertIn(release.version, self.panel.startup_details.get())
+
+    def test_startup_check_uses_release_with_main_selected_and_runs_once(self):
+        self.panel.channel.set("最新代码（main）")
+        with patch.object(update_ui, "check_github_update", return_value=None) as check, \
+                patch.object(update_ui.messagebox, "askyesno") as prompt:
+            self.start_automatic_now()
+            self.wait_startup_check()
             self.app.change_ui_language("en")
             self.root.update()
+            self.panel.schedule_automatic()
+            self.assertIsNone(self.panel.auto_timer)
             self.start_automatic_now()
-        self.assertEqual(check.call_count, 1)
+        check.assert_called_once()
+        prompt.assert_not_called()
+        self.assertEqual(check.call_args.args[1], "release")
+        self.assertEqual(self.panel.channel.get(), "最新代码（main）")
         self.assertIsNone(self.panel.auto_timer)
 
     def test_disabling_automatic_check_cancels_inflight_and_ignores_offer(self):
-        import threading
         entered, release = threading.Event(), threading.Event()
         offer = updates.OnlineUpdate(self.next_version, "https://github.com/update.zip", "", "")
-        def check(*_args):
+        def check(*_args, **_kwargs):
             entered.set()
             release.wait(2)
             return offer
-        self.panel.automatic.set(True)
-        with patch.object(update_ui, "check_github_update", side_effect=check):
+        with patch.object(update_ui, "check_github_update", side_effect=check) as lookup:
             self.start_automatic_now()
             self.assertTrue(entered.wait(1))
             self.panel.automatic.set(False)
-            self.assertTrue(self.panel.cancel.is_set())
+            self.assertTrue(lookup.call_args.args[2]())
             release.set()
-            self.wait_worker()
+            deadline = time.monotonic() + 2
+            while self.panel.events.empty() and time.monotonic() < deadline:
+                time.sleep(.01)
+            self.assertFalse(self.panel.events.empty())
+            self.root.after_cancel(self.panel.pending)
+            self.panel.poll()
         self.assertIsNone(self.panel.online)
         self.assertIsNone(self.panel.auto_timer)
+        self.assertEqual(self.panel.startup_details.get(), "")
 
     def test_background_check_failure_is_logged_without_modal_or_download(self):
-        self.panel.automatic.set(True)
         with patch.object(update_ui, "check_github_update", side_effect=ValueError("403 test")), \
                 patch.object(update_ui.messagebox, "showerror") as error, patch.object(update_ui, "download_github_update") as download:
             self.start_automatic_now()
-            self.wait_worker()
+            self.wait_startup_check()
         error.assert_not_called()
         download.assert_not_called()
-        self.assertIn("403 test", self.panel.status.get())
+        self.assertIn("403 test", self.panel.startup_details.get())
+        self.assertIn("403 test", self.app.copyable_log_text())
 
     def test_replacing_large_stage_does_not_block_ui(self):
         self.stage()
@@ -402,10 +506,14 @@ class UpdatePanelTests(unittest.TestCase):
         self.panel.status.set("检查更新失败：network failed")
         self.panel.source_mode.set("本地 ZIP 更新")
         self.assertIn("请选择", self.panel.status.get())
-        self.panel.automatic.set(True)
-        with patch.object(update_ui, "check_github_update") as check:
+        offer = updates.OnlineUpdate(self.next_version, "https://github.com/release.zip", "", "")
+        with patch.object(update_ui, "check_github_update", return_value=offer) as check, \
+                patch.object(update_ui.messagebox, "askyesno", return_value=False):
             self.start_automatic_now()
-        check.assert_not_called()
+            self.wait_startup_check()
+        check.assert_called_once()
+        self.assertIn(offer.version, self.panel.startup_details.get())
+        self.assertIsNone(self.panel.online)
         self.assertEqual(self.panel.source_mode.get(), "本地 ZIP 更新")
         self.assertIs(self.panel.primary_button, self.panel.choose_button)
 

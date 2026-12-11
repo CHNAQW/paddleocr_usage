@@ -1,0 +1,139 @@
+name: Windows release
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/windows-release.yml'
+      - 'scripts/verify_release.py'
+      - 'build_paddleocr_pdf_to_md_EXE.bat'
+      - 'app_launcher.py'
+      - 'source_bootstrap.py'
+      - 'make_update_package.py'
+      - 'requirements.txt'
+      - 'version_info_*.txt'
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+.[0-9]+'
+      - '[0-9]+.[0-9]+.[0-9]+.[0-9]+'
+  release:
+    types: [published]
+  workflow_dispatch:  # Build and test only, including on branches.
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-release-${{ github.event.release.tag_name || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      (github.event_name == 'push' && !github.event.deleted) ||
+      (github.event_name == 'release' && !github.event.release.prerelease && !github.event.release.draft) ||
+      github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    outputs:
+      commit: ${{ steps.source.outputs.commit }}
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name || (github.event_name == 'push' && github.ref_name) || '' }}
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Check version and record the exact commit
+        id: source
+        run: |
+          python -m scripts.verify_release --check-version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "commit=$(git rev-parse HEAD)" >> $env:GITHUB_OUTPUT
+      - name: Build the Windows EXE and full update package
+        shell: cmd
+        run: call build_paddleocr_pdf_to_md_EXE.bat --ci
+      - name: Verify Windows metadata, update package, checksums and GUI startup
+        run: .\.venv-nuitka-2.7.12\Scripts\python.exe -m scripts.verify_release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: |
+            PaddleOCR_PDF_to_MD_EXE/*.exe
+            PaddleOCR_PDF_to_MD_EXE/*.zip
+            PaddleOCR_PDF_to_MD_EXE/*.sha256.txt
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' || github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+          path: dist
+      - name: Publish verified assets without overwriting an existing release
+        working-directory: dist
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name || github.ref_name }}
+          BUILT_COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          exe="PaddleOCR_PDF_to_MD_${TAG#v}.exe"
+          zip="PaddleOCR_Update_${TAG#v}.zip"
+          files=("$exe" "$exe.sha256.txt" "$zip" "$zip.sha256.txt")
+          for file in "$exe" "$zip"; do
+            [[ "$(sha256sum "$file")" == "$(cat "$file.sha256.txt")" && -s "$file" ]] || {
+              echo "::error::Invalid checksum for $file"
+              exit 1
+            }
+          done
+
+          # Resolve annotated tags too. Never attach a build after a tag moves.
+          ref=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object)
+          while [[ "$(jq -r .type <<< "$ref")" == tag ]]; do
+            ref=$(gh api "repos/$GH_REPO/git/tags/$(jq -r .sha <<< "$ref")" --jq .object)
+          done
+          [[ "$(jq -r .type <<< "$ref")" == commit && "$(jq -r .sha <<< "$ref")" == "$BUILT_COMMIT" ]] || {
+            echo "::error::The release tag no longer points to the built commit."
+            exit 1
+          }
+
+          release=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" |
+            jq -c --arg tag "$TAG" '.[] | select(.tag_name == $tag)')
+          if [[ -z "$release" ]]; then
+            # A deleted manual release must not be recreated by its event.
+            [[ "$GITHUB_EVENT_NAME" == push ]]
+            gh release create "$TAG" --verify-tag --draft --generate-notes "${files[@]}"
+            gh release edit "$TAG" --draft=false
+          elif jq -e '.draft or .prerelease' <<< "$release" >/dev/null; then
+            echo "Leaving the existing draft or prerelease untouched."
+          elif jq -e --arg zip "$zip" '.assets[] | select(.name == $zip and .state == "uploaded")' <<< "$release" >/dev/null; then
+            echo "A complete update ZIP is already published for $TAG."
+          else
+            # Keep the owner's release title, notes and existing attachments.
+            missing=()
+            for file in "${files[@]}"; do
+              existing=$(jq -c --arg name "$file" '.assets[] | select(.name == $name)' <<< "$release")
+              if [[ -z "$existing" ]]; then
+                missing+=("$file")
+              elif [[ "$(jq -r .digest <<< "$existing")" != "sha256:$(sha256sum "$file" | cut -d' ' -f1)" ]]; then
+                echo "::error::Existing asset $file differs. Refusing to mix builds."
+                exit 1
+              fi
+            done
+            gh release upload "$TAG" "${missing[@]}"
+          fi

@@ -10,7 +10,8 @@ from task_runtime import drain_events
 from tkinter import ttk
 
 from app_updater import (SourcePackage, UpdateCancelled, discard_package, import_package, last_result,
-                         launch_install, running_executable, check_github_update, download_github_update)
+                         launch_install, running_executable, running_exe_version, version_tuple,
+                         check_github_update, download_github_update)
 from responsive_ui import AdaptiveCheckbutton, AdaptiveLabel, ButtonToolbar
 from ui_i18n import ChoiceVar, LocalizedVar, copy_text, filedialog, language, messagebox, tr
 
@@ -19,6 +20,7 @@ class UpdatePanel:
     def __init__(self, parent, app, version, compiled=False):
         self.app, self.root, self.version = app, app.root, version
         self.executable = running_executable(compiled)
+        self.exe_version = running_exe_version(self.executable)
         self.staged, self.thread = None, None
         self.online = None
         self.loaded_offer = None
@@ -29,13 +31,16 @@ class UpdatePanel:
         saved = app.config.literature if isinstance(app.config.literature, dict) else {}
         saved = saved.get("updates", {})
         saved = saved if isinstance(saved, dict) else {}
-        self.automatic = tk.BooleanVar(master=self.root, value=saved.get("automatic") is True)
+        # Older configurations saved the old opt-in default as False.
+        self.automatic = tk.BooleanVar(master=self.root, value=saved.get("release_on_startup") is not False)
         self.channel = ChoiceVar(master=self.root, value="最新代码（main）" if saved.get("channel") == "main" else "正式发行版（Release）")
         self.source_mode = ChoiceVar(master=self.root, value="GitHub 联网更新")
         self._source_signature = self.source_mode.get()
         self.has_activity = False
-        self.auto_timer, self.auto_checked, self.auto_in_progress = None, False, False
-        self.preference_signature = (self.automatic.get(), self.channel.get())
+        self.auto_timer, self.auto_checked = None, False
+        self.auto_cancel = threading.Event()
+        self.startup_offer = None
+        self._channel_signature = self.channel.get()
         self.installing, self.closed = False, False
         self.confirming = False
         self.handoff = False
@@ -48,7 +53,7 @@ class UpdatePanel:
         self.frame.columnconfigure(0, weight=1)
         self.heading = AdaptiveLabel(self.frame, text=tr("软件更新"), style="WizardHeading.TLabel")
         self.heading.grid(row=0, column=0, sticky="ew")
-        self.version_label = AdaptiveLabel(self.frame, text=tr("当前版本：{arg0}", arg0=version))
+        self.version_label = AdaptiveLabel(self.frame, text=self.version_text())
         self.version_label.grid(row=1, column=0, sticky="ew", pady=(4, 8))
         sources = ttk.Frame(self.frame)
         sources.grid(row=2, column=0, sticky="ew")
@@ -93,22 +98,35 @@ class UpdatePanel:
         online = ttk.LabelFrame(self.frame, text=tr("自动检查更新"), padding=12)
         online.grid(row=10, column=0, sticky="ew", pady=(12, 0))
         online.columnconfigure(0, weight=1)
-        AdaptiveCheckbutton(online, text=tr("启动时自动检查更新"), variable=self.automatic).grid(row=0, column=0, sticky="ew")
-        AdaptiveLabel(online, text=tr("默认关闭。启用后按所选渠道在启动时检查一次；仅提示新版，下载和安装仍需手动确认。"),
+        AdaptiveCheckbutton(online, text=tr("启动时检查正式发行版"), variable=self.automatic).grid(row=0, column=0, sticky="ew")
+        AdaptiveLabel(online, text=tr("默认开启。发现新版后可手动下载并确认安装。"),
                       style="Subtitle.TLabel").grid(row=1, column=0, sticky="ew", pady=8)
         AdaptiveLabel(online, text=tr("来源固定为 CHNAQW/paddleocr_usage。可检查最新 Release 或 main 分支；main 代码可能尚未经过正式发布验证。"),
                       style="Subtitle.TLabel").grid(row=2, column=0, sticky="ew", pady=8)
+        self.startup_details = LocalizedVar(master=self.root)
+        AdaptiveLabel(online, textvariable=self.startup_details, max_lines=3,
+                      style="Subtitle.TLabel").grid(row=3, column=0, sticky="ew")
         self.frame.bind("<Destroy>", self.cleanup, add="+")
         self.pending = self.root.after(100, self.poll)
         self.notice_timer = self.root.after(1200, self.show_last_result)
-        self.preference_traces = [(v, v.trace_add("write", self.preferences_changed)) for v in (self.automatic, self.channel)]
-        self.preference_traces.append((self.source_mode, self.source_mode.trace_add("write", self.source_changed)))
+        self.preference_traces = [(v, v.trace_add("write", callback)) for v, callback in (
+            (self.automatic, self.automatic_changed), (self.channel, self.channel_changed),
+            (self.source_mode, self.source_changed))]
         self.viewport = parent.master if isinstance(parent.master, tk.Canvas) else None
         self.compact = None
         self.viewport_binding = self.viewport.bind("<Configure>", self.fit_viewport, add="+") if self.viewport else None
         self.fit_viewport()
-        self.schedule_automatic()
         self.buttons()
+
+    def version_text(self):
+        if not self.executable:
+            return tr("程序版本 {arg0} · 源码运行", arg0=self.version)
+        return tr("程序版本 {arg0} · EXE 版本 {arg1}", arg0=self.version,
+                  arg1=self.exe_version or tr("未能读取"))
+
+    def exe_only(self, offer):
+        return (offer.kind == "exe" and self.exe_version is not None
+                and version_tuple(self.exe_version) < version_tuple(self.version) == version_tuple(offer.version))
 
     def fit_viewport(self, _event=None):
         compact = bool(self.viewport and self.viewport.winfo_height() < 300)
@@ -125,30 +143,34 @@ class UpdatePanel:
         self.preview_label.schedule()
 
     def config_data(self):
-        return {"automatic": self.automatic.get(), "channel": "main" if self.channel.get() == "最新代码（main）" else "release"}
+        return {"release_on_startup": self.automatic.get(),
+                "channel": "main" if self.channel.get() == "最新代码（main）" else "release"}
 
     def cancel_automatic_timer(self):
         if self.auto_timer is not None:
             self.root.after_cancel(self.auto_timer)
             self.auto_timer = None
 
-    def preferences_changed(self, *_):
-        signature = (self.automatic.get(), self.channel.get())
-        if signature == self.preference_signature:
+    def automatic_changed(self, *_):
+        if self.automatic.get():
+            self.schedule_automatic()
+        else:
+            self.cancel_automatic_timer()
+            self.auto_cancel.set()
+            self.startup_offer = None
+            self.startup_details.set("")
+
+    def channel_changed(self, *_):
+        channel = self.channel.get()
+        if channel == self._channel_signature:
             return
-        channel_changed = signature[1] != self.preference_signature[1]
-        self.preference_signature = signature
-        self.cancel_automatic_timer()
-        if self.auto_in_progress or (channel_changed and self.operation is not None):
+        self._channel_signature = channel
+        if self.operation is not None:
             self.cancel.set()
             self.status.set(tr("正在取消更新操作，请稍候……"))
-            if channel_changed:
-                self.pending_retry = None
-        if channel_changed:
-            self.retry_action = None
-            self.reset_online()
-        self.auto_checked = False
-        self.schedule_automatic()
+            self.pending_retry = None
+        self.retry_action = None
+        self.reset_online()
 
     def schedule_automatic(self):
         if self.automatic.get() and not self.closed and not self.auto_checked and self.auto_timer is None:
@@ -156,16 +178,23 @@ class UpdatePanel:
 
     def run_automatic(self):
         self.auto_timer = None
-        if self.closed or not self.automatic.get() or self.auto_checked or self.source_mode.get() != "GitHub 联网更新":
-            return
-        if self.busy():
-            self.schedule_automatic()
+        if self.closed or not self.automatic.get() or self.auto_checked:
             return
         self.auto_checked = True
-        # A background check must never invalidate a user's selected package/offer.
-        if self.staged or self.online:
-            return
-        self.check_online(automatic=True)
+        self.auto_cancel.clear()
+        self.startup_details.set(tr("正在检查 GitHub 新版……"))
+
+        def worker():
+            try:
+                offer = check_github_update(self.version, "release", self.auto_cancel.is_set, exe_version=self.exe_version)
+                self.events.put(("auto_online", offer))
+            except Exception as exc:
+                self.events.put(("auto_error", exc))
+
+        try:
+            threading.Thread(target=worker, name="startup-release-check", daemon=True).start()
+        except RuntimeError as exc:
+            self.events.put(("auto_error", exc))
 
     def buttons(self):
         busy = self.busy()
@@ -188,8 +217,9 @@ class UpdatePanel:
         self.channel_combo.configure(state="disabled" if busy else "readonly")
         self.channel_combo.grid() if online_mode else self.channel_combo.grid_remove()
         if self.staged:
-            self.package_summary.set(tr("已校验的待安装包：{arg0} · {arg1:.1f} MB",
-                                       arg0=self.staged.version, arg1=self.staged.size / (1024 * 1024)))
+            self.package_summary.set(tr("已校验 · {arg0} {arg1} · {arg2:.1f} MB",
+                                       arg0=tr("源码更新") if isinstance(self.staged, SourcePackage) else tr("完整程序更新"),
+                                       arg1=self.staged.version, arg2=self.staged.size / (1024 * 1024)))
             self.package_label.grid()
         else:
             self.package_label.grid_remove()
@@ -247,11 +277,6 @@ class UpdatePanel:
             self.cancel.set()
             self.pending_retry = None
             self.status.set(tr("正在取消更新操作，请稍候……"))
-        if current == "本地 ZIP 更新":
-            self.cancel_automatic_timer()
-            self.auto_checked = True
-            if self.auto_in_progress:
-                self.cancel.set()
         self.refresh_preview()
         self.reset_source_status()
         self.buttons()
@@ -332,16 +357,13 @@ class UpdatePanel:
         self.buttons()
 
     def copy_details(self):
-        copy_text(self.root, "\n\n".join((str(tr("当前版本：{arg0}", arg0=self.version)),
+        copy_text(self.root, "\n\n".join((str(self.version_text()),
                   str(tr(self.source_mode.get())), str(tr(self.channel.get())), self.status.get(),
-                  self.online_details.get(), self.details.get())))
+                  self.online_details.get(), self.details.get(), self.startup_details.get())))
 
-    def check_online(self, automatic=False):
+    def check_online(self):
         if self.closed or self.busy():
             return
-        self.cancel_automatic_timer()
-        self.auto_checked = True
-        self.auto_in_progress = automatic
         self.source_mode.set("GitHub 联网更新")
         self.begin_operation("check", ("check", None, None))
         self.status.set(tr("正在检查 GitHub 新版……"))
@@ -349,12 +371,56 @@ class UpdatePanel:
         cancel = self.cancel
         def worker():
             try:
-                self.events.put(("auto_online" if automatic else "online", check_github_update(self.version, channel, cancel.is_set)))
+                self.events.put(("online", check_github_update(self.version, channel, cancel.is_set, exe_version=self.exe_version)))
             except Exception as exc:
-                self.events.put(("auto_error" if automatic else "error", exc))
+                self.events.put(("error", exc))
             finally:
                 self.events.put(("done", None))
         self.start_worker(worker)
+
+    def show_online_offer(self, offer):
+        self.online = offer
+        if offer:
+            if self.exe_only(offer):
+                title = tr("可将 EXE 从 {arg0} 更新到 {arg1}，程序版本保持不变。", arg0=self.exe_version, arg1=offer.version)
+            else:
+                title = tr("{arg0} · {arg1}", arg0=tr("完整程序更新") if offer.kind == "exe" else tr("源码更新"),
+                           arg1=offer.version)
+            self.online_details.set(title + "\n" + offer.page + "\n" + offer.notes)
+            self.status.set(tr("可下载新版；校验通过后再确认安装。"))
+        else:
+            message = tr("所选渠道暂无更高版本。")
+            self.online_details.set(message)
+            self.status.set(message)
+        self.refresh_preview()
+
+    def prompt_startup_update(self):
+        offer = self.startup_offer
+        if offer is None or self.closed or self.busy() or self.root.grab_current():
+            return
+        self.startup_offer = None
+        self.confirming = True
+        notes = offer.notes if offer.notes.strip() else tr("此发行版的更新说明为空。")
+        try:
+            self.buttons()
+            if self.exe_only(offer):
+                question = tr("程序已是 {arg0}，EXE 仍为 {arg1}。是否下载并校验同版本的完整更新包？安装后将替换 EXE 并重启。",
+                              arg0=offer.version, arg1=self.exe_version)
+            else:
+                question = tr("当前版本 {arg0}，可用版本 {arg1}。是否下载并校验更新？校验通过后可选择安装并重启。",
+                              arg0=self.version, arg1=offer.version)
+            confirmed = messagebox.askyesno(
+                tr("发现 EXE 更新") if self.exe_only(offer) else tr("发现 GitHub 正式发行版"), question,
+                detail=tr("GitHub 发布说明\n{arg0}\n\n发行版页面\n{arg1}", arg0=notes, arg1=offer.page),
+                parent=self.root, default="no",
+            )
+        finally:
+            self.confirming = False
+        if confirmed and not self.closed and not self.auto_cancel.is_set():
+            self.channel.set("正式发行版（Release）")
+            self.show_online_offer(offer)
+            self.app.workspace_layout.show_settings(3)
+            self.download_online()
 
     def download_online(self):
         if not self.closed and not self.busy() and self.online:
@@ -371,8 +437,6 @@ class UpdatePanel:
     def read(self, source, offer=None):
         if self.closed or self.busy():
             return
-        self.cancel_automatic_timer()
-        self.auto_checked = True
         self.source_mode.set("GitHub 联网更新" if offer else "本地 ZIP 更新")
         self.begin_operation("read", ("read", source, offer))
         if not self.staged:
@@ -387,7 +451,8 @@ class UpdatePanel:
         def worker():
             try:
                 loader = download_github_update if offer else import_package
-                package = loader(offer or source, self.version, stop=cancel.is_set, progress=progress)
+                package = loader(offer or source, self.version, stop=cancel.is_set, progress=progress,
+                                 exe_version=self.exe_version)
                 # Transfer ownership atomically with close: a completed import
                 # must never land in an abandoned UI queue after cleanup drained it.
                 with self.delivery_lock:
@@ -431,24 +496,28 @@ class UpdatePanel:
                         self.progress_bar.stop()
                         self.progress_bar.configure(mode="determinate")
                         self.progress.set(max(self.progress.get(), value))
-                elif kind in ("online", "auto_online"):
-                    if not self.cancel.is_set() and (kind == "online" or self.automatic.get()):
-                        self.online = value
+                elif kind == "online":
+                    if not self.cancel.is_set():
                         self.operation_succeeded = True
-                        if value:
-                            self.online_details.set(tr("发现新版：{arg0}\n{arg1}\n{arg2}", arg0=value.version, arg1=value.page, arg2=value.notes))
-                            self.status.set(tr("可下载新版；校验通过后再确认安装。"))
-                        else:
-                            self.online_details.set(tr("所选渠道暂无更高版本。"))
-                            self.status.set(tr("所选渠道暂无更高版本。"))
-                        if kind == "auto_online":
-                            self.app.log(tr("自动检查更新：{arg0}", arg0=self.online_details.get()))
-                        self.refresh_preview()
-                elif kind == "auto_error":
-                    if not self.cancel.is_set() and self.automatic.get():
-                        self.status.set(tr("自动检查更新失败，可稍后手动重试：{arg0}", arg0=value))
-                        self.app.log(self.status.get())
-                        self.retry_action = self.pending_retry
+                        self.show_online_offer(value)
+                elif kind in ("auto_online", "auto_error"):
+                    if self.auto_cancel.is_set():
+                        continue
+                    if kind == "auto_error":
+                        message = tr("启动时检查正式发行版失败，可稍后手动重试：{arg0}", arg0=value)
+                    elif value:
+                        message = (tr("可将 EXE 从 {arg0} 更新到 {arg1}，程序版本保持不变。", arg0=self.exe_version, arg1=value.version)
+                                   if self.exe_only(value) else
+                                   tr("发现正式发行版 {arg0}，可在偏好设置的「软件更新」中查看。", arg0=value.version))
+                        self.startup_offer = value
+                        if (not self.has_activity and not self.staged and not self.online
+                                and self.source_mode.get() == "GitHub 联网更新"
+                                and self.channel.get() == "正式发行版（Release）"):
+                            self.show_online_offer(value)
+                    else:
+                        message = tr("暂无更新的正式发行版。")
+                    self.startup_details.set(message)
+                    self.app.log(message)
                 elif kind == "package":
                     if self.cancel.is_set():
                         self.discard_in_background(value)
@@ -490,12 +559,13 @@ class UpdatePanel:
                     self.thread = None
                     self.operation = None
                     self.pending_retry = None
-                    self.auto_in_progress = False
                     self.refresh_preview()
+            self.prompt_startup_update()
         except Exception as exc:
-            self.status.set(tr("后台事件处理失败：{arg0}", arg0=exc))
-        self.buttons()
+            if not self.closed:
+                self.status.set(tr("后台事件处理失败：{arg0}", arg0=exc))
         if not self.closed:
+            self.buttons()
             self.pending = self.root.after(100, self.poll)
 
     def app_busy(self):
@@ -514,9 +584,11 @@ class UpdatePanel:
         self.confirming = True
         self.buttons()
         try:
-            confirmed = messagebox.askyesno(tr("安装软件更新"),
-                tr("将安装 {arg0}，保存设置并退出当前程序，然后重新启动。旧版会保留备份，是否继续？", arg0=package.version),
-                parent=self.frame.winfo_toplevel())
+            if isinstance(package, SourcePackage):
+                question = tr("将保存设置并重启，加载 {arg0} 的源码。磁盘上的 EXE 保持不变。是否继续？", arg0=package.version)
+            else:
+                question = tr("将保存设置并退出，备份当前 EXE，替换为 {arg0} 后重启。是否继续？", arg0=package.version)
+            confirmed = messagebox.askyesno(tr("安装软件更新"), question, parent=self.frame.winfo_toplevel(), default="no")
         finally:
             self.confirming = False
             if not self.closed:
@@ -539,7 +611,7 @@ class UpdatePanel:
         self.status.set(tr("正在启动更新助手，请稍候……"))
         def worker():
             try:
-                launch_install(package, executable, self.version)
+                launch_install(package, executable, self.version, exe_version=self.exe_version)
                 self.events.put(("install_ready", None))
             except Exception as exc:
                 self.events.put(("install_error", exc))
@@ -579,6 +651,7 @@ class UpdatePanel:
         with self.delivery_lock:
             self.closed = True
             self.cancel.set()
+            self.auto_cancel.set()
             abandoned = []
             while not self.events.empty():
                 kind, value = self.events.get_nowait()

@@ -5,6 +5,7 @@ on:
     paths:
       - '*.py'
       - 'tests/*.py'
+      - 'scripts/verify_release.py'
       - 'requirements.txt'
       - 'License'
       - 'License.txt'
@@ -12,6 +13,7 @@ on:
       - 'version_info_*.txt'
       - 'update_helper.ps1'
       - '.github/workflows/update-checks.yml'
+      - '.github/workflows/windows-release.yml'
   workflow_dispatch:
 
 permissions:
@@ -62,7 +64,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y python3-tk xvfb fonts-noto-cjk
-          python -m pip install -r requirements.txt
+          python -m pip install -r requirements.txt PyYAML
       - name: Full headless regression
         env:
           PYTHONDONTWRITEBYTECODE: '1'

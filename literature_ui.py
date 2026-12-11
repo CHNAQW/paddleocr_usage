@@ -329,7 +329,9 @@ class LiteratureControls:
     def busy(self):
         manual = getattr(self.app, "manual_check_thread", None)
         preparing_ocr = "pdf_prepare" in getattr(self.app, "background_jobs", {})
-        return update_in_progress(self.app) or getattr(self, "scanning", False) or preparing_ocr or bool(self.thread and self.thread.is_alive()) or bool(manual and manual.is_alive()) or bool(getattr(self, "formatting", None) and self.formatting.busy)
+        return (update_in_progress(self.app) or getattr(self, "scanning", False) or preparing_ocr
+                or self.thread is not None or manual is not None
+                or bool(getattr(self, "formatting", None) and self.formatting.busy))
 
     def open_formatting(self):
         if self.formatting is None:
@@ -430,7 +432,7 @@ class LiteratureControls:
         return self.input.get().strip(), self.recursive.get(), None if self.same_folder.get() else self.output.get().strip()
 
     def scan(self):
-        if self.busy() or (self.app.worker_thread and self.app.worker_thread.is_alive()):
+        if self.busy() or self.app.worker_thread is not None:
             return
         settings = self.path_settings()
         self.cancel_event.clear()
@@ -438,13 +440,14 @@ class LiteratureControls:
         self.scanning = True
         self.start_button.configure(state="disabled")
         self.app.start_btn.configure(state="disabled")
-        self.app.workspace_layout.translation_stop.configure(state="normal")
+        self.app.stop_btn.configure(state="normal")
         self.status.set(tr("正在后台扫描或检查文件……"))
         def finish(message):
             self.scanning = False
             self.start_button.configure(state="normal")
             self.app.start_btn.configure(state="normal")
-            self.app.workspace_layout.translation_stop.configure(state="disabled")
+            self.app.stop_btn.configure(state="disabled")
+            self.app.status_var.set(message)
             self.status.set(message)
             self.log(message)
         def finished(result):
@@ -454,7 +457,7 @@ class LiteratureControls:
         self.app.run_background("md_scan", lambda: self.input_paths(settings, self.stopped), finished, failed)
 
     def start(self):
-        if self.busy() or (self.app.worker_thread and self.app.worker_thread.is_alive()):
+        if self.busy() or self.app.worker_thread is not None:
             messagebox.showwarning(tr('正在运行'), tr('请等待当前 OCR / 翻译任务完成。'), parent=self.app.root)
             return
         try:
@@ -467,7 +470,7 @@ class LiteratureControls:
         self.cancel_event.clear()
         self.app.stop_requested = False
         self.app.file_progress_var.set(0)
-        self.app.workspace_layout.translation_stop.configure(state="normal")
+        self.app.stop_btn.configure(state="normal")
         self.start_button.configure(state="disabled")
         self.app.start_btn.configure(state="disabled")
         def worker():
@@ -476,19 +479,23 @@ class LiteratureControls:
                 if not paths:
                     raise ValueError(tr('没有发现待处理的 .md 文件。'))
                 self.worker(root, paths, snapshot)
+            except ProcessingCancelled:
+                self.events.put(("done", tr("已停止。")))
             except Exception as exc:
                 self.events.put(("done", tr("后台任务失败：{arg0}", arg0=exc)))
         self.active_snapshot = snapshot
         self.thread = threading.Thread(target=worker, daemon=True)
-        self.thread.start()
+        try:
+            self.thread.start()
+        except RuntimeError as exc:
+            self.events.put(("done", tr("后台任务失败：{arg0}", arg0=exc)))
 
     def stop(self):
         self.cancel_event.set()
-        if getattr(self, "formatting", None):
-            self.formatting.cancel.set()
-        if self.app.worker_thread and self.app.worker_thread.is_alive():
-            self.app.stop_requested = True
-        self.status.set(tr('已请求停止；正在结束等待，不再处理后续文件。'))
+        message = tr('已请求停止；正在结束等待，不再处理后续文件。')
+        self.status.set(message)
+        self.app.status_var.set(message)
+        self.app.stop_btn.configure(state="disabled")
 
     def stopped(self):
         return getattr(self, "closed", False) or self.cancel_event.is_set() or self.app.stop_requested
@@ -721,11 +728,12 @@ class LiteratureControls:
                     completed, total = payload
                     self.app.file_progress_var.set(100 * completed / total if total else 0)
                 elif kind == "done":
+                    self.thread = None
                     self.status.set(payload)
                     self.app.status_var.set(payload)
                     self.log(payload)
                     self.start_button.configure(state="normal")
-                    self.app.workspace_layout.translation_stop.configure(state="disabled")
+                    self.app.stop_btn.configure(state="disabled")
                     self.app.start_btn.configure(state="normal")
                     if not getattr(self, "active_snapshot", {}).get("force_auto"):
                         messagebox.showinfo(tr('文献处理'), payload, parent=self.app.root)
