@@ -271,12 +271,52 @@ class OnlineUpdateTests(unittest.TestCase):
         self.assertEqual(offer.version, NEXT)
         self.assertIn('/releases/download/v' + NEXT, offer.url)
         self.assertEqual(offer.sha256, 'f' * 64)
+        self.assertEqual(offer.kind, 'exe')
         self.assertEqual(get.call_count, 1)
 
+    def test_late_release_asset_only_offered_to_an_older_exe_at_the_same_app_version(self):
+        asset = {'name': 'PaddleOCR_Update_' + NEXT + '.zip', 'size': 400}
+        for app, exe, assets, expected in (
+                (NEXT, CURRENT, [asset], True), ('26.10.19.2', CURRENT, [asset], True),
+                (NEXT, CURRENT, [], False), (NEXT, CURRENT, [{**asset, 'state': 'new'}], False),
+                (NEXT, None, [asset], False), (NEXT, '26.10.19.2', [asset], False),
+                ('26.10.19.3', CURRENT, [asset], False), (CURRENT, NEXT, [asset], False)):
+            with self.subTest(app=app, exe=exe, assets=assets), \
+                    patch.object(updates, '_github_json', return_value=self.release(assets)) as get:
+                result = updates.check_github_update(app, exe_version=exe)
+                self.assertEqual(bool(result), expected)
+                get.assert_called_once()
+                if expected:
+                    self.assertEqual(result.kind, 'exe')
+                    self.assertIn(asset['name'], result.url)
+
+    def test_main_and_non_exe_offers_never_allow_equal_version_downloads(self):
+        with patch.object(updates, '_github_json', return_value={'sha': 'a' * 40}), \
+                patch.object(updates, '_main_source_version', return_value=NEXT):
+            self.assertIsNone(updates.check_github_update(NEXT, 'main', exe_version=CURRENT))
+        for kind, exe in (('source', CURRENT), ('', CURRENT), ('exe', NEXT), ('exe', None)):
+            offer = updates.OnlineUpdate(NEXT, 'https://github.com/update.zip', '', '', kind=kind)
+            with patch.object(updates, '_github_response') as get, self.assertRaises(ValueError):
+                updates.download_github_update(offer, NEXT, exe_version=exe)
+            get.assert_not_called()
+
+    def test_source_offer_cannot_be_silently_replaced_by_an_exe(self):
+        executable = self.root / 'next.exe'
+        executable.write_bytes(pe_payload())
+        body = updates.build_package(executable, NEXT, self.root).read_bytes()
+        offer = updates.OnlineUpdate(NEXT, 'https://github.com/update.zip', '', '', kind='source')
+        cache = self.root / 'cache'
+        with patch.object(updates, '_github_response', return_value=response(body)), self.assertRaises(ValueError):
+            updates.download_github_update(offer, CURRENT, cache=cache)
+        self.assertEqual(list(cache.iterdir()), [])
+
     def test_release_without_zip_pins_source_archive_to_release_commit(self):
-        with patch.object(updates, '_github_json', side_effect=[self.release(), {'sha': 'a' * 40}]):
+        notes = 'Release changes.\n' * 100 + 'Last GitHub release note.'
+        release = {**self.release(), 'body': notes}
+        with patch.object(updates, '_github_json', side_effect=[release, {'sha': 'a' * 40}]):
             offer = updates.check_github_update(CURRENT)
         self.assertEqual(offer.url, f'https://codeload.github.com/{updates.GITHUB_REPOSITORY}/zip/' + 'a' * 40)
+        self.assertEqual(offer.notes, notes)
 
     def test_main_reads_literal_version_without_executing_code_and_pins_commit(self):
         code = 'APP_VERSION = "' + NEXT + '"\nraise RuntimeError("never execute")\n'

@@ -617,8 +617,6 @@ class WorkspaceLayout:
         app.literature.start_button.grid(row=1, column=3)
         app.stop_btn = ttk.Button(self.actions, text=tr('停止'), command=app.request_stop, state="disabled")
         app.stop_btn.grid(row=1, column=2, padx=(0, 8))
-        self.translation_stop = ttk.Button(self.actions, text=tr('停止'), command=app.literature.stop, state="disabled")
-        self.translation_stop.grid(row=1, column=2, padx=(0, 8))
         app.manual_query_btn = ttk.Button(self.actions, text=tr('查询'), command=app.manual_query_current_result, state="disabled")
         app.manual_query_btn.grid(row=1, column=1, padx=(0, 8))
         manual = self.github_manual
@@ -669,7 +667,6 @@ class WorkspaceLayout:
         app.start_btn.grid_remove()
         app.literature.start_button.grid_remove()
         app.stop_btn.grid_remove()
-        self.translation_stop.grid_remove()
         app.manual_query_btn.grid_remove()
         for widget in (self.github_status, self.github_scan, self.github_upload, self.github_stop):
             widget.grid_remove()
@@ -681,7 +678,7 @@ class WorkspaceLayout:
             app.manual_query_btn.grid()
         elif index == 1:
             app.literature.start_button.grid()
-            self.translation_stop.grid()
+            app.stop_btn.grid()
         else:
             app.status_label.grid_remove()
             self.task_progress_track.grid_remove()

@@ -67,6 +67,64 @@ def running_executable(compiled=False):
     return path if path.suffix.lower() == ".exe" and path.is_file() else None
 
 
+def windows_file_version(executable):
+    """Read VS_FIXEDFILEINFO from a legacy launcher, even if it was renamed."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+    try:
+        api = ctypes.WinDLL("version.dll", winmode=0x800)  # LOAD_LIBRARY_SEARCH_SYSTEM32
+        api.GetFileVersionInfoSizeW.argtypes = (wintypes.LPCWSTR, wintypes.LPDWORD)
+        api.GetFileVersionInfoSizeW.restype = wintypes.DWORD
+        api.GetFileVersionInfoW.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID)
+        api.GetFileVersionInfoW.restype = wintypes.BOOL
+        api.VerQueryValueW.argtypes = (wintypes.LPCVOID, wintypes.LPCWSTR, ctypes.POINTER(wintypes.LPVOID),
+                                       ctypes.POINTER(wintypes.UINT))
+        api.VerQueryValueW.restype = wintypes.BOOL
+        size = api.GetFileVersionInfoSizeW(str(executable), None)
+        if not 0 < size <= BLOCK_SIZE:
+            return None
+        data = ctypes.create_string_buffer(size)
+        pointer, length = wintypes.LPVOID(), wintypes.UINT()
+        if (not api.GetFileVersionInfoW(str(executable), 0, size, data)
+                or not api.VerQueryValueW(data, "\\", ctypes.byref(pointer), ctypes.byref(length))
+                or not pointer.value or length.value < 52):
+            return None
+        fixed = ctypes.cast(pointer, wintypes.LPDWORD)
+        high, low = fixed[2], fixed[3]
+        if fixed[0] == 0xFEEF04BD and (high or low):
+            return f"{high >> 16}.{high & 65535}.{low >> 16}.{low & 65535}"
+    except (AttributeError, OSError, ValueError):
+        pass
+    return None
+
+
+def running_exe_version(executable):
+    if executable is None:
+        return None
+    version = getattr(sys, "_paddleocr_exe_version", None)
+    try:
+        version_tuple(version)
+        return version
+    except ValueError:
+        # EXEs built before the launcher exported its own version.
+        return windows_file_version(executable)
+
+
+def _can_update(version, current_version, exe_version, *, full):
+    """Only an actual EXE upgrade may match the already running source version."""
+    target, current = version_tuple(version), version_tuple(current_version)
+    if exe_version is None:
+        return target > current
+    return target > version_tuple(exe_version) and (target > current or (full and target == current))
+
+
+def _require_update(version, current_version, exe_version, *, full):
+    if not _can_update(version, current_version, exe_version, full=full):
+        raise ValueError(tr("更新包版本 {arg0} 不高于当前版本 {arg1}。", arg0=version, arg1=current_version))
+
+
 @dataclass(frozen=True)
 class UpdatePackage:
     version: str
@@ -97,7 +155,7 @@ def _cancel(stop):
         raise UpdateCancelled(tr("已取消读取更新包。"))
 
 
-def _read_manifest(data, current_version):
+def _read_manifest(data, current_version, exe_version=None):
     try:
         manifest = json.loads(data.decode("utf-8-sig"))
     except (ValueError, UnicodeError) as exc:
@@ -107,8 +165,7 @@ def _read_manifest(data, current_version):
             or manifest.get("platform") != PLATFORM):
         raise ValueError(tr("更新包不适用于本软件的 Windows 64 位版本。"))
     version = manifest.get("version")
-    if version_tuple(version) <= version_tuple(current_version):
-        raise ValueError(tr("更新包版本 {arg0} 不高于当前版本 {arg1}。", arg0=version, arg1=current_version))
+    _require_update(version, current_version, exe_version, full=True)
     filename = "PaddleOCR_PDF_to_MD_" + version + ".exe"
     if manifest.get("filename") != filename:
         raise ValueError(tr("更新清单中的程序文件名不正确。"))
@@ -150,7 +207,8 @@ def discard_package(package):
     shutil.rmtree(package.directory, ignore_errors=True)
 
 
-def import_package(source, current_version, cache=None, stop=lambda: False, progress=lambda done, total: None):
+def import_package(source, current_version, cache=None, stop=lambda: False, progress=lambda done, total: None,
+                   *, exe_version=None):
     """Extract only declared files into a fresh cache directory, with size limits."""
     source = Path(source).resolve()
     cache = Path(cache) if cache is not None else update_cache()
@@ -161,7 +219,7 @@ def import_package(source, current_version, cache=None, stop=lambda: False, prog
             items = archive.infolist()
             names = [item.filename for item in items]
             if "update.json" not in names:
-                return import_source(archive, source, current_version, cache, stop, progress)
+                return import_source(archive, source, current_version, cache, stop, progress, exe_version=exe_version)
             if len(items) not in {2, 3} or len({name.casefold() for name in names}) != len(names):
                 raise ValueError(tr("更新包包含重复文件或多余内容。"))
             for item in items:
@@ -172,7 +230,7 @@ def import_package(source, current_version, cache=None, stop=lambda: False, prog
             info = archive.getinfo("update.json")
             if info.file_size > MAX_MANIFEST:
                 raise ValueError(tr("更新清单过大。"))
-            version, filename, digest, size = _read_manifest(archive.read(info), current_version)
+            version, filename, digest, size = _read_manifest(archive.read(info), current_version, exe_version)
             if not set(names) <= {"update.json", filename, filename + ".sha256.txt"} or filename not in names:
                 raise ValueError(tr("更新包中的文件与清单不一致。"))
             payload_info = archive.getinfo(filename)
@@ -241,19 +299,24 @@ def build_package(executable, version, output):
     return target
 
 
-def launch_install(package, current_exe, current_version, cache=None):
+def launch_install(package, current_exe, current_version, cache=None, *, exe_version=None):
     if sys.platform != "win32":
         raise RuntimeError(tr("自动安装仅支持 Windows EXE；源码运行可检查更新包。"))
     current_exe = Path(current_exe).resolve()
     if current_exe.suffix.lower() != ".exe" or not current_exe.is_file() or current_exe.is_symlink():
         raise ValueError(tr("无法定位正在运行的 EXE，请使用完整的 Windows 程序。"))
-    if version_tuple(package.version) <= version_tuple(current_version):
-        raise ValueError(tr("更新包版本 {arg0} 不高于当前版本 {arg1}。", arg0=package.version, arg1=current_version))
     source_update = isinstance(package, SourcePackage)
+    _require_update(package.version, current_version, exe_version, full=isinstance(package, UpdatePackage))
     if source_update:
         validated_source(package.record, Path(cache) if cache is not None else update_cache())
     else:
         verify_payload(package.payload, package.sha256, package.size)
+        # A same-version source installation could otherwise acknowledge an
+        # incorrectly packaged old EXE as healthy on restart.
+        if version_tuple(package.version) == version_tuple(current_version):
+            payload_version = windows_file_version(package.payload)
+            if not payload_version or version_tuple(payload_version) != version_tuple(package.version):
+                raise ValueError(tr("EXE 文件版本与更新清单不符，无法替换。"))
     if not source_update and getattr(current_exe.stat(), "st_file_attributes", 0) & 1:
         raise PermissionError(tr("程序文件或所在目录不可写，请将 EXE 移到可写文件夹后重试。"))
     stamp = uuid.uuid4().hex[:12]
@@ -329,7 +392,7 @@ def launch_install(package, current_exe, current_version, cache=None):
     return plan
 
 
-def import_source(archive, source, current_version, cache, stop, progress):
+def import_source(archive, source, current_version, cache, stop, progress, *, exe_version=None):
     """Accept GitHub's ordinary source ZIP, including its single enclosing folder."""
     entries = archive.infolist()
     if len(entries) > 5000:
@@ -383,8 +446,7 @@ def import_source(archive, source, current_version, cache, stop, progress):
     except (SyntaxError, ValueError) as exc:
         raise ValueError(tr("无法识别源码版本，或源码需要更高版本的 Python。")) from exc
     version = versions[0]
-    if version_tuple(version) <= version_tuple(current_version):
-        raise ValueError(tr("更新包版本 {arg0} 不高于当前版本 {arg1}。", arg0=version, arg1=current_version))
+    _require_update(version, current_version, exe_version, full=False)
     # New application modules must travel with their source version. Otherwise
     # validation on a newer runtime could silently fall back to an older bundled
     # module and install an incomplete source archive.
@@ -501,6 +563,7 @@ class OnlineUpdate:
     page: str
     sha256: str = ""
     size: int = 0
+    kind: str = ""
 
 
 class GitHubHTTPError(RuntimeError):
@@ -643,8 +706,8 @@ def _source_archive(sha):
     return f"https://codeload.github.com/{GITHUB_REPOSITORY}/zip/{sha}"
 
 
-def check_github_update(current_version, channel="release", stop=lambda: False):
-    """Only explicit checks perform network I/O. Pin source downloads to an immutable commit."""
+def check_github_update(current_version, channel="release", stop=lambda: False, *, exe_version=None):
+    """Check one update channel and pin source downloads to an immutable commit."""
     page = f"https://github.com/{GITHUB_REPOSITORY}"
     if channel == "main":
         use_api = True
@@ -659,17 +722,19 @@ def check_github_update(current_version, channel="release", stop=lambda: False):
         if not re.fullmatch(r"[0-9a-f]{40}", sha):
             raise ValueError(tr("GitHub 返回的提交标识无效。"))
         version = _main_source_version(sha, stop, use_api)
-        offer = OnlineUpdate(version, _source_archive(sha), notes, page + "/commit/" + sha)
+        if not _can_update(version, current_version, exe_version, full=False):
+            return None
+        return OnlineUpdate(version, _source_archive(sha), notes, page + "/commit/" + sha, kind="source")
     elif channel == "release":
         release = _github_json("/releases/latest", stop)
         if release.get("draft") or release.get("prerelease"):
             raise ValueError(tr("GitHub 尚无可用发行版或找不到目标代码，请切换更新渠道后重试。"))
         version = str(release.get("tag_name", "")).removeprefix("v")
-        if version_tuple(version) <= version_tuple(current_version):
-            return None
         expected = "PaddleOCR_Update_" + version + ".zip"
         assets = [a for a in release.get("assets", []) if a.get("name") == expected and a.get("state", "uploaded") == "uploaded"]
-        notes = str(release.get("body") or "")[:1500]
+        if not _can_update(version, current_version, exe_version, full=bool(assets)):
+            return None
+        notes = str(release.get("body") or "")
         tag = str(release.get("tag_name", ""))
         from urllib.parse import quote
         if assets:
@@ -681,16 +746,16 @@ def check_github_update(current_version, channel="release", stop=lambda: False):
             if digest and not re.fullmatch(r"sha256:[0-9a-fA-F]{64}", digest):
                 raise ValueError(tr("GitHub 更新包校验值无效。"))
             url = page + "/releases/download/" + quote(tag, safe="") + "/" + quote(expected, safe="")
-            offer = OnlineUpdate(version, url, notes, page + "/releases/tag/" + quote(tag, safe=""), digest[7:].lower(), size)
+            return OnlineUpdate(version, url, notes, page + "/releases/tag/" + quote(tag, safe=""),
+                                digest[7:].lower(), size, kind="exe")
         else:
             commit = _github_json("/commits/" + quote(tag, safe=""), stop)
             sha = commit.get("sha", "")
             if not re.fullmatch(r"[0-9a-f]{40}", sha):
                 raise ValueError(tr("GitHub 返回的提交标识无效。"))
-            offer = OnlineUpdate(version, _source_archive(sha), notes, page + "/releases/tag/" + quote(tag, safe=""))
+            return OnlineUpdate(version, _source_archive(sha), notes, page + "/releases/tag/" + quote(tag, safe=""), kind="source")
     else:
         raise ValueError(tr("请选择有效的更新渠道。"))
-    return offer if version_tuple(offer.version) > version_tuple(current_version) else None
 
 
 class _DownloadedPackage:
@@ -708,9 +773,11 @@ class _DownloadedPackage:
             discard_package(package)
 
 
-def download_github_update(offer, current_version, cache=None, stop=lambda: False, progress=lambda done, total: None):
+def download_github_update(offer, current_version, cache=None, stop=lambda: False, progress=lambda done, total: None,
+                           *, exe_version=None):
     """Return promptly on stop/deadline; the transport retains its own staging files."""
-    if not isinstance(offer, OnlineUpdate) or version_tuple(offer.version) <= version_tuple(current_version):
+    if not isinstance(offer, OnlineUpdate) or not _can_update(
+            offer.version, current_version, exe_version, full=offer.kind == "exe"):
         raise ValueError(tr("没有可下载的新版。"))
     import threading
     abandoned = threading.Event()
@@ -719,7 +786,7 @@ def download_github_update(offer, current_version, cache=None, stop=lambda: Fals
         return abandoned.is_set() or stop()
 
     def download():
-        return _DownloadedPackage(_download_github_update(offer, current_version, cache, stopped, progress))
+        return _DownloadedPackage(_download_github_update(offer, current_version, cache, stopped, progress, exe_version))
 
     try:
         delivery = cancellable_call(download, stop, timeout=DOWNLOAD_TIMEOUT, cancelled=UpdateCancelled)
@@ -731,7 +798,7 @@ def download_github_update(offer, current_version, cache=None, stop=lambda: Fals
         raise
 
 
-def _download_github_update(offer, current_version, cache, stop, progress):
+def _download_github_update(offer, current_version, cache, stop, progress, exe_version=None):
     """The sole owner of downloading/extracting files, including after cancellation."""
     cache = Path(cache) if cache is not None else update_cache()
     cache.mkdir(parents=True, exist_ok=True)
@@ -757,8 +824,10 @@ def _download_github_update(offer, current_version, cache, stop, progress):
         if (not size or (declared and size != declared) or (offer.size and size != offer.size)
                 or (offer.sha256 and digest.hexdigest() != offer.sha256)):
             raise ValueError(tr("下载大小或 SHA-256 校验失败，请重新下载。"))
-        package = import_package(source, current_version, cache=cache, stop=stop, progress=progress)
+        package = import_package(source, current_version, cache=cache, stop=stop, progress=progress, exe_version=exe_version)
         _cancel(stop)
+        if offer.kind and offer.kind != ("exe" if isinstance(package, UpdatePackage) else "source"):
+            raise ValueError(tr("下载的更新包类型与 GitHub 检查结果不符。"))
         if package.version != offer.version:
             raise ValueError(tr("下载内容的版本与检查结果不一致，未安装。"))
         # Keep the downloaded ZIP alongside the staged payload until installation/discard.

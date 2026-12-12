@@ -14,6 +14,15 @@ from test_app_updater import pe_payload
 
 @unittest.skipUnless(sys.platform == 'win32', 'Requires Windows PowerShell')
 class NativeWindowsHelperTests(unittest.TestCase):
+    def test_legacy_exe_version_survives_renaming(self):
+        import shutil
+        renamed = self.root / "renamed_99.0.0.0.exe"
+        shutil.copyfile(sys.executable, renamed)
+        version = updates.windows_file_version(renamed)
+        self.assertIsNotNone(version)
+        self.assertEqual(updates.version_tuple(version)[:2], sys.version_info[:2])
+        self.assertIsNone(updates.windows_file_version(self.exe))
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="PaddleOCR ' & 测试 ")
         self.addCleanup(self.temporary.cleanup)

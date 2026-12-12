@@ -9,8 +9,8 @@ For more information, please read the README. Terms And Condition please read be
 更多信息请参阅 README，使用条件请见下方条款。
 
 
-**Version: 26.12.8.01**
-**版本：26.12.8.01**
+**Version: 26.12.12.2**
+**版本：26.12.12.2**
 
 **Primary platform: Windows 10/11**  
 **主要适用平台：Windows 10/11**
@@ -22,8 +22,9 @@ For more information, please read the README. Terms And Condition please read be
 A Windows desktop tool for batch-converting PDF files to Markdown through the PaddleOCR online asynchronous API.  
 本工具是一个 Windows 桌面程序，用于通过 PaddleOCR 在线异步 API 批量将 PDF 转换为 Markdown。
 
-Version `26.12.8.01` provides three entries: **PDF OCR 转 MD功能**, **外文文献翻译功能**, and **GitHub 文档上传**. The OCR features described below are retained, with optional translation, quality checks, and reviewed-file GitHub uploads.
-`26.12.8.01` 提供 **PDF OCR 转 MD功能**、**外文文献翻译功能** 和 **GitHub 文档上传** 三个入口，保留下方介绍的 OCR 功能，并增加可选翻译、质量检查和核验后 GitHub 上传。
+Version `26.12.12.2` provides three entries: **PDF OCR 转 MD功能**, **外文文献翻译功能**, and **GitHub 文档上传**. The OCR features described below are retained, with optional translation, quality checks, and reviewed-file GitHub uploads.
+
+`26.12.12.2` 提供 **PDF OCR 转 MD功能**、**外文文献翻译功能** 和 **GitHub 文档上传** 三个入口，保留下方介绍的 OCR 功能，并增加可选翻译、质量检查和核验后 GitHub 上传。
 
 It supports page-level progress reporting, Markdown word-count quality checks with automatic resubmission, manual status checks, automatic retry when the submission queue is full, automatic splitting of PDFs larger than 50 MB, JSON/JSONL recovery, and one-click EXE packaging.  
 本工具支持页级进度显示、Markdown 字数质量检测与自动重新提交、手动查询任务状态、提交队列已满时自动重试、自动拆分超过 50MB 的 PDF、JSON/JSONL 修复，以及一键打包 EXE。
@@ -46,7 +47,7 @@ It supports page-level progress reporting, Markdown word-count quality checks wi
 12. [Privacy and Security   隐私与安全](#privacy)
 13. [Known Limitations   已知限制](#limitations)
 14. [Development and Tests   开发与测试](#development)
-15. [Version 26.12.8.01 Changes   26.12.8.01 更新说明](#release-notes)
+15. [Version 26.12.12.2 Changes   26.12.12.2 更新说明](#release-notes)
 16. [License   许可证](#license)
 
 ---
@@ -103,8 +104,8 @@ It supports page-level progress reporting, Markdown word-count quality checks wi
 - Repair existing `.json`, `.jsonl`, or `.raw.json` files into directly usable `.md` files.  
   可将已有的 `.json`、`.jsonl` 或 `.raw.json` 修复为可直接使用的 `.md` 文件。
 
-- Safely request cancellation with a confirmation dialog.  
-  通过二次确认对话框安全停止转换。
+- Stop an OCR or translation batch from either page, including during LLM review or translation.
+  在 OCR 或翻译页均可停止当前批次，也可在 LLM 核验或翻译阶段停止。
 
 - Build a standalone Windows EXE with the included packaging script.
   可通过配套打包脚本生成独立的 Windows EXE。
@@ -130,8 +131,8 @@ It supports page-level progress reporting, Markdown word-count quality checks wi
 - Manually compare local documents with GitHub and upload missing, verified originals, translations, or both.
   手动比较本地文档与 GitHub，按原文／译文／两者的选择补传缺少且核验通过的文档。
 
-- Update from a local ZIP or explicitly check and download official releases / main source from GitHub, then confirm installation.
-  支持本地 ZIP 更新，或主动检查和下载 GitHub 正式发行版／main 源码，校验后确认安装。
+- Check for official GitHub releases at launch and review their release notes before choosing whether to download. Updates can also start from a local ZIP or a manual GitHub check.
+  启动时检查 GitHub 正式发行版，查看发布说明后决定是否下载。也可导入本地 ZIP 或手动检查 GitHub 更新。
 
 ---
 
@@ -171,8 +172,9 @@ pypdf
 The package normally contains the following current-version files.  
 安装包通常包含以下当前版本文件。
 
-All platforms require these fourteen Python modules in the same folder: `paddleocr_pdf_to_md_gui.py`, `literature_processing.py`, `literature_ui.py`, `workspace_ui.py`, `ui_i18n.py`, `ui_translations.py`, `responsive_ui.py`, `github_ui.py`, `model_budget.py`, `app_launcher.py`, `app_updater.py`, `source_bootstrap.py`, `update_ui.py`, and `make_update_package.py`. Keep `update_helper.ps1` alongside them.  
-所有平台均须将十四个 Python 模块放在同一文件夹中：`paddleocr_pdf_to_md_gui.py`、`literature_processing.py`、`literature_ui.py`、`workspace_ui.py`、`ui_i18n.py`、`ui_translations.py`、`responsive_ui.py`、`github_ui.py`、`model_budget.py`、`app_launcher.py`、`app_updater.py`、`source_bootstrap.py`、`update_ui.py` 和 `make_update_package.py`，并保留 `update_helper.ps1`。
+Keep the 18 Python modules listed below in the same folder, along with `update_helper.ps1`.
+
+将下方列出的 18 个 Python 模块与 `update_helper.ps1` 放在同一文件夹中。
 
 ```text
 paddleocr_pdf_to_md_gui.py
@@ -199,11 +201,13 @@ build_paddleocr_pdf_to_md_EXE.bat
 README.md
 app_icon.ico
 app_icon.png
-version_info_26.12.8.01.txt
+version_info_26.12.12.2.txt
 License
 License.txt
 requirements.txt
 使用说明.txt
+scripts/verify_release.py
+.github/workflows/windows-release.yml
 tests/
 ```
 
@@ -451,8 +455,9 @@ The log divider has a height limit: dragging it upward keeps a scrollable docume
 PDF/Markdown discovery, formatting scans, word-count checks and update-helper startup run in background workers. The UI processes bounded event batches, inserts large GitHub lists incrementally and updates uploaded rows individually. One malformed background event no longer stops future queue processing. Native Windows icon messages have a timeout. Closing the app cancels pending decision waits.  
 PDF／Markdown 扫描、整理扫描、字数检查和更新助手启动放到后台执行。界面分批处理队列，GitHub 大列表逐批插入，上传后只更新对应行；单条异常事件不会停止后续队列处理。Windows 原生图标消息设置超时，关闭程序会取消正在等待的人工裁决。
 
-Stopping LLM requests or OCR status queries releases the waiting task promptly; the underlying network call may finish later within its own socket timeout, and its late result is ignored. Outstanding calls are bounded. Already submitted OCR jobs and GitHub writes cannot be withdrawn by closing the UI.  
-停止 LLM 请求或 OCR 状态查询时，等待任务会及时退出；底层网络请求可能在自己的超时范围内稍后结束，迟到结果不再用于当前任务，并限制未结束请求数量。关闭界面不会撤回已经提交的 OCR 任务或 GitHub 写入。
+Use **Stop** from either the OCR or the translation page to end the local wait during OCR polling, LLM review, or translation. The app keeps saved files, discards model responses that arrive after cancellation, and ends the batch. The underlying request may finish later within its own timeout. The app limits outstanding calls. A previously submitted OCR job can be queried again using its saved job ID.
+
+在 OCR 或翻译页点击 **停止**，可结束 OCR 查询、LLM 核验或翻译的本地等待。程序会保留已保存的文件，丢弃迟到的模型结果，并结束当前批次。底层请求可能在自身超时范围内稍后结束，程序会限制未结束请求的数量。已提交的 OCR 任务可凭保存的 jobId 继续查询。
 
 The log view retains up to about 2,000 lines and 250,000 characters. In-memory history retains up to 1,000 messages with a size limit; a long entry is shortened on screen while its retained full text remains available through Copy log. Old history is discarded to prevent growing memory and rendering costs. Document reports retain their own review records.  
 日志界面保留约 2,000 行、250,000 字符；内存历史最多 1,000 条并限制总大小。超长单条在界面截短，仍可通过复制日志读取保留的完整消息；过旧历史会移除，避免内存和绘制成本持续增长。文献报告另行保留核验记录。
@@ -509,11 +514,21 @@ Open **Preferences → Updates**. Choose **Local ZIP update** or **Update from G
 The page emphasizes one action for the current stage, with cancel and retry controls when applicable. Full release notes open in a selectable dialog. An already verified package remains available if a replacement download fails or is cancelled; it is discarded only after the replacement passes validation. Buttons remain locked until the previous result is handled, and installation rechecks active tasks after confirmation. Downloads have a 15-minute overall deadline and support cancellation; a blocked transport releases its temporary files when its socket finishes or times out.  
 界面按阶段突出当前主操作，并提供相应的取消／重试入口；完整更新说明可打开后选择复制。更换包失败或取消时，已验证的旧包仍可安装；只有新包校验通过才清理旧包。上一操作结果处理完成前不会重复启动；安装确认后再次检查是否有文献任务。在线下载设有 15 分钟总期限并支持取消，尚未结束的底层连接在恢复或超时后自行释放临时文件。
 
-**Optional automatic checks:** in **Preferences → Updates**, select **Official releases** or **Latest code (main)** and enable **Check for updates at startup**. Save the preferences. On launch, the app checks the saved channel in a background worker and records the result in the activity log and Updates page. Enabling the option or changing channels also schedules one check. Disable it to cancel a pending automatic check. Checks do not download, install, interrupt document processing or replace an already selected update package; failures are logged for manual retry.  
-**可选自动检查：**在 **偏好设置 → 软件更新** 中选择 **正式发行版（Release）** 或 **最新代码（main）**，勾选 **启动时自动检查更新** 并保存。启动后在后台检查保存的渠道，结果显示在运行日志和更新页；本次启用或更换渠道时也会安排一次检查。关闭选项会取消尚未完成的自动检查。自动检查不会下载、安装、打断文献处理或替换已选择的更新包；失败记录日志，可稍后手动重试。
+By default, the app checks for a newer official GitHub Release in the background each time it launches. If a newer release is available, a dialog shows the current and new versions, GitHub release notes, and the release page. Choose **Yes** to open Updates and download and verify the release. After verification, choose **Install and restart** in the Windows EXE to proceed. Choose **No** or close the dialog to decide later. You can turn off **Check for official releases at startup** in Preferences.
 
-GitHub updates use the fixed repository `CHNAQW/paddleocr_usage`. Official releases prefer a published `PaddleOCR_Update_<version>.zip`; if unavailable, the updater uses that release's source archive. The main channel reads the literal source version without executing it and pins its download to the checked commit. Only strictly newer versions qualify. The main channel may include changes that have not had release validation. Automatic checks are off by default. Enable them to check the saved channel once at startup. Dependencies are never installed online.  
-GitHub 更新来源固定为 `CHNAQW/paddleocr_usage`。正式发行版优先使用已发布的 `PaddleOCR_Update_<版本>.zip`，没有此附件时使用该发行版的源码包；main 渠道只读取源码版本，不执行入口，下载固定到检查时的提交。仅允许更新到更高版本；main 可能含有尚未经过正式发布验证的修改。自动检查默认关闭，启用后按保存的渠道在启动时检查一次；不会联网安装依赖。
+程序每次启动时默认在后台检查 GitHub 正式发行版。发现新版时弹窗显示当前版本、新版版本、GitHub 发布说明和发行页地址。选择 **是** 后打开软件更新页并下载校验。校验通过后可在 Windows EXE 中选择 **安装并重启**。选择 **否** 或关闭弹窗可稍后处理。可在偏好设置中关闭 **启动时检查正式发行版**。
+
+Updates come from `CHNAQW/paddleocr_usage`. The official release channel prefers `PaddleOCR_Update_<version>.zip`. Without that exact asset, the app uses the source archive for the release commit. The **Latest code (main)** channel always uses the checked commit's source. A standalone EXE is for manual installation.
+
+更新来源固定为 `CHNAQW/paddleocr_usage`。正式发行版优先使用 `PaddleOCR_Update_<版本>.zip`。缺少这个指定名称的附件时，程序会使用发行标签对应的源码包。**最新代码（main）** 始终下载检查时所确定的提交源码。单独的 EXE 可供用户手动安装。
+
+**App and EXE versions** appear separately under **Preferences → Updates**. The app version identifies the code currently running. The EXE version identifies the build on disk, including its launcher and bundled dependencies. A source update changes only the app version. For older launchers, the app reads the Windows file version. Renaming the EXE has no effect on detection.
+
+**偏好设置 → 软件更新** 分别显示 **程序版本** 和 **EXE 版本**。程序版本表示当前运行的代码。EXE 版本表示磁盘上这份程序的构建版本，涵盖启动器和内置依赖。源码更新只改变程序版本。旧启动器会通过 Windows 文件属性识别版本，重命名不影响判断。
+
+If you installed the `26.12.12.2` source on a `26.10.31.01` EXE, the next release check can offer the full `26.12.12.2` ZIP as soon as it is available. You can also import it locally. After you confirm installation, the helper backs up the existing EXE and replaces it at the same path. Both versions then read `26.12.12.2`. Source updates always require a newer version. Downgrades and repeated installations are blocked. If the EXE version is unknown, only newer releases qualify.
+
+例如，在 `26.10.31.01` 的 EXE 上安装了 `26.12.12.2` 的源码。等完整更新 ZIP 上传后，下次检查正式发行版就能发现同版本的 EXE，也可直接导入本地完整 ZIP。确认安装后，助手会备份旧 EXE，在原路径替换文件并重启。此时两个版本都为 `26.12.12.2`，原文件名可以保持不变。源码只能升级到更高版本。程序会拒绝降级或重复安装，无法识别 EXE 版本时只接受更高版本。
 
 Downloads use GitHub HTTPS endpoints with bounded streaming, size checks and cancellation. Published asset SHA-256 is checked when supplied by GitHub, followed by the same version, dependency and file validation as local ZIPs. A failed, cancelled, truncated or mismatched download is discarded and the running application stays open. Anonymous GitHub API limits and network/proxy availability apply.  
 下载使用 GitHub HTTPS 地址，支持流式大小限制和取消；GitHub 提供附件 SHA-256 时先检查下载指纹，再执行与本地 ZIP 相同的版本、依赖和文件校验。下载失败、取消、不完整或版本不一致时清理临时文件，当前程序保持运行；匿名 GitHub API 限额以及网络／代理状况仍会影响检查和下载。
@@ -527,8 +542,9 @@ Source ZIPs now download directly from `codeload.github.com` at an immutable com
 The source version must be newer than the running version. The dependency list must match the bundled runtime, and statically imported external modules must be available. Changes to Python, the protected launcher, or unbundled dependencies require a full program update. Dynamic imports and startup behavior are verified by startup acknowledgement rather than guaranteed by static checks. The program records file hashes and checks them again before activation and on startup.  
 源码版本须高于当前运行版本，依赖清单须与内置运行时一致，静态导入的外部模块也须已具备。更换 Python、修改受保护启动器或增加未打包依赖时，需要完整程序更新包；静态检查不能保证所有动态导入和启动行为，仍会通过启动确认机制验证。安装前及每次启动时会再次检查已安装源码的文件哈希。
 
-**Full program ZIP:** maintainers run `build_paddleocr_pdf_to_md_EXE.bat`, which now builds the stable launcher and generates both the normal EXE and `PaddleOCR_Update_26.12.8.01.zip`. This ZIP contains the new EXE, `update.json` and checksum. It can replace the running program after it exits, while retaining a backup. A publisher can also run `python make_update_package.py <compiled.exe>` to generate it.
-**完整程序 ZIP：**维护者运行 `build_paddleocr_pdf_to_md_EXE.bat`，现在会编译固定启动器，同时生成普通 EXE 及 `PaddleOCR_Update_26.12.8.01.zip`。ZIP 内包含新版 EXE、`update.json` 和校验文件；当前程序退出后可替换 EXE，并保留旧版备份。也可执行 `python make_update_package.py <已编译的.exe>` 单独生成完整更新包。
+**Full program ZIP:** maintainers run `build_paddleocr_pdf_to_md_EXE.bat`, which now builds the stable launcher and generates both the normal EXE and `PaddleOCR_Update_26.12.12.2.zip`. This ZIP contains the new EXE, `update.json` and checksum. It can replace the running program after it exits, while retaining a backup. A publisher can also run `python make_update_package.py <compiled.exe>` to generate it.
+
+**完整程序 ZIP：**维护者运行 `build_paddleocr_pdf_to_md_EXE.bat`，现在会编译固定启动器，同时生成普通 EXE 及 `PaddleOCR_Update_26.12.12.2.zip`。ZIP 内包含新版 EXE、`update.json` 和校验文件；当前程序退出后可替换 EXE，并保留旧版备份。也可执行 `python make_update_package.py <已编译的.exe>` 单独生成完整更新包。
 
 Installation saves the current settings and restarts through a separate Windows helper. The current app exits only after the helper acknowledges startup; if the helper cannot start, the app stays open. The new GUI must acknowledge the expected version within 120 seconds; failed startup triggers a recovery attempt. Source updates restore the previous activation record; full updates restore the old EXE. Unreadable directories, active tasks and invalid packages block installation. Updates do not rewrite literature; configuration stays at its existing location, and unknown future configuration fields survive fallback. Recovery results and logs are available on the Updates page.  
 安装时保存当前设置，并通过独立 Windows 更新助手重启；只有收到助手就绪确认后主程序才会退出，助手无法启动时会保持当前程序运行。新 GUI 须在 120 秒内确认预期版本，启动失败时会尝试恢复：源码更新恢复原激活记录，完整更新恢复旧 EXE。目录不可写、任务未结束或更新包无效时不会安装。更新助手不改写文献，配置沿用原位置，退回内置版本时也保留新版配置中的未知字段。可在软件更新页查看恢复结果和日志位置。
@@ -542,8 +558,9 @@ Cleanup never targets the user's original ZIP, documents or configuration, never
 The helper is launched with a UTF-16LE encoded PowerShell command, preserving quotes, line breaks and Unicode paths. `install.log` is created before launch, and `helper-output-<id>.log` captures process output even if the helper exits before acknowledging startup. A failed start leaves the app open and reports the exit/timeout details; a retry keeps earlier process logs. If an older EXE cannot start its own helper, first build and manually replace it with `26.10.19.04` or later; a new ZIP cannot repair the already-running updater by itself.  
 助手使用 UTF-16LE 编码的 PowerShell 命令启动，保留引号、换行与中文路径。启动前即创建 `install.log`，`helper-output-<id>.log` 单独捕获进程输出，助手尚未确认启动就退出时也有记录。启动失败时保持当前程序运行，显示退出／超时详情，重试保留之前的进程日志。若旧 EXE 无法启动自己的助手，需要先打包并手动换成 `26.10.19.04` 或更高版本；新版 ZIP 无法自行修复正在运行的旧更新器。
 
-Older EXEs do not contain this launcher: manually replace them once with the first update-enabled EXE. After a source update, the GUI reports the source version while the EXE filename and Windows file properties retain the launcher's build version. Copying only that EXE to another computer carries the built-in version, not source updates stored in the previous user's profile. Import only packages from a trusted publisher: SHA-256 detects changes but is not a publisher signature. Automatic installation is for the Windows EXE; source mode and other platforms can preview packages.  
-旧 EXE 没有此启动机制，首次须手动换成支持更新的新 EXE。源码更新后，界面显示源码版本，磁盘 EXE 文件名及 Windows 文件属性仍是启动器的构建版本；仅将该 EXE 拷到另一台电脑，会携带其内置版本，不会携带原用户目录里的后续源码更新。只导入可信发布者提供的包，SHA-256 用于检查完整性，不是发布者数字签名。自动安装仅用于 Windows EXE，源码运行与其他平台可预览更新包。
+If your EXE predates the update launcher, replace it manually once. Copying an EXE to another computer carries its built-in version. Installed source files stay in the original user's profile. Use packages from a trusted publisher. SHA-256 checks file integrity and does not authenticate the publisher. Installation requires a Windows EXE. Other platforms and source runs support preview and verification.
+
+没有更新启动器的旧 EXE 需要先手动替换一次。单独复制 EXE 到另一台电脑只会带走内置版本，更新的源码仍在原用户目录。请使用可信发布者的更新包。SHA-256 可校验文件完整性，无法证明发布者身份。安装功能仅适用于 Windows EXE，源码运行和其他平台可预览、校验更新包。
 
 ![Local source ZIP update preview](docs/screenshots/local-update.png)
 
@@ -705,9 +722,9 @@ For PDFs larger than 50 MB, the check is applied to every automatically split pa
 
 ### Optional OpenAI-Compatible LLM Review   可选 LLM 核验
 
-Version `26.12.8.01` can optionally send each generated Markdown file to an OpenAI-compatible Chat Completions API (for example DeepSeek). Each chunk's raw LLM answer is immediately shown in the runtime log. A fresh OCR job is submitted only when the answer confirms missing pages or a severe logic-breaking error; ordinary OCR, layout, table, formula, ordering, or duplication defects do not trigger reconversion. Before resubmission, the app verifies deletion of the current `.md`, result JSON, review report, and jobId cache and logs the deleted paths. An LLM request failure is logged without deleting a successful OCR result.
+Version `26.12.12.2` can optionally send each generated Markdown file to an OpenAI-compatible Chat Completions API (for example DeepSeek). Each chunk's raw LLM answer is immediately shown in the runtime log. A fresh OCR job is submitted only when the answer confirms missing pages or a severe logic-breaking error; ordinary OCR, layout, table, formula, ordering, or duplication defects do not trigger reconversion. Before resubmission, the app verifies deletion of the current `.md`, result JSON, review report, and jobId cache and logs the deleted paths. An LLM request failure is logged without deleting a successful OCR result.
 
-`26.12.8.01` 可选接入 OpenAI-compatible Chat Completions API（例如 DeepSeek），并在运行日志中逐段即时显示 LLM 原始回答。只有确认缺页、少页、漏页或足以破坏原意的严重逻辑错误时，才会重新转换；普通 OCR、排版、表格、公式、顺序或重复问题不触发重转。重新提交前，程序会核实删除本次 `.md`、结果 JSON、核验报告和 jobId 缓存，并在日志列出已删除路径；LLM 请求失败只记录警告，不删除已成功生成的 OCR 结果。
+`26.12.12.2` 可选接入 OpenAI-compatible Chat Completions API（例如 DeepSeek），并在运行日志中逐段即时显示 LLM 原始回答。只有确认缺页、少页、漏页或足以破坏原意的严重逻辑错误时，才会重新转换；普通 OCR、排版、表格、公式、顺序或重复问题不触发重转。重新提交前，程序会核实删除本次 `.md`、结果 JSON、核验报告和 jobId 缓存，并在日志列出已删除路径；LLM 请求失败只记录警告，不删除已成功生成的 OCR 结果。
 
 1. In the PDF OCR page, enable **Check OCR quality with a model**.
 2. Open **Preferences → OCR & checks** and enter the provider Base URL (the default is `https://api.deepseek.com/v1`) and API Key.
@@ -1201,6 +1218,34 @@ The GitHub Contents API creates commits on the selected existing branch. It does
 
 ## 10. Build and Distribute the Windows EXE   构建与分发 Windows EXE
 
+### Publish with GitHub Actions   通过 GitHub Actions 自动发布
+
+The [Windows release workflow](.github/workflows/windows-release.yml) builds the tagged source on Windows x64 using Python 3.12 and Nuitka. Enable Actions in the repository. The build job has read access. The publish job uses the built-in `GITHUB_TOKEN` with `contents: write`. Keep the four-part version in the GUI, launcher and build script in sync before tagging.
+
+[Windows release 工作流](.github/workflows/windows-release.yml) 在 Windows x64 上用 Python 3.12 和 Nuitka 构建标签对应的源码。仓库需启用 Actions。构建任务只读，发布任务使用 GitHub 自带的 `GITHUB_TOKEN`，需要 `contents: write` 权限。打标签前请同步主程序、启动器和打包脚本的四段版本号。
+
+| Trigger / 触发方式 | What happens / 执行结果 |
+|---|---|
+| Open or update a PR that changes the Windows packaging files / 提交或更新涉及 Windows 打包文件的 PR | Builds the EXE and ZIP, verifies GUI startup and saves the `windows-x64` artifact. Publishing stays disabled. / 试编译 EXE 和 ZIP，验证窗口启动，保留 `windows-x64` 构建产物。不会发布 Release。 |
+| Push a tag such as `v26.12.12.2` or `26.12.12.2` / 推送版本标签 | Creates a draft with generated notes, uploads the verified files and publishes it. / 先生成带更新说明的草稿，上传已验证的文件，再正式发布。 |
+| Publish a stable source-only Release on GitHub / 在 GitHub 手动发布只有源码的正式版 | Adds the build files to that Release and preserves your notes. During compilation, source updates remain available. / 保留手写的发布说明，编译完成后补齐附件。编译期间用户仍可安装源码更新。 |
+| **Actions → Windows release → Run workflow** | Builds and tests a downloadable `windows-x64` artifact without publishing a Release. / 仅构建和验证，产物可在该次运行的 `windows-x64` 中下载，不对外发布。 |
+
+Each build verifies the source and launcher versions, Windows file metadata, SHA-256 values and update ZIP contents. The packaged GUI must start in a fresh profile and report the expected version within 120 seconds. The publish job checks that the tag still points to the built commit. It leaves existing drafts, prereleases and uploaded full update ZIPs untouched. Use the tag route if your repository locks published assets.
+
+工作流会检查源码和启动器版本、Windows 文件版本、SHA-256 和完整更新 ZIP 的内容。打包后的程序必须在全新配置下启动，并在 120 秒内返回预期版本。发布前还会检查标签是否仍指向构建时的提交。已有草稿、预发布版和已上传的完整更新 ZIP 会保留。仓库若启用了不可变发行版，请使用推送标签的方式。
+
+A successful new Release includes four files. The EXE is for direct use and the update ZIP is for the in-app updater.
+
+自动创建的正式发行版包含以下四个文件。用户首次下载可选 EXE，软件内更新使用完整 ZIP。
+
+```text
+PaddleOCR_PDF_to_MD_26.12.12.2.exe
+PaddleOCR_PDF_to_MD_26.12.12.2.exe.sha256.txt
+PaddleOCR_Update_26.12.12.2.zip
+PaddleOCR_Update_26.12.12.2.zip.sha256.txt
+```
+
 ### Build Requirements   打包要求
 
 The packaging script additionally installs the pinned Nuitka compiler and its build helpers. Because the pinned Nuitka 2.7.12 supports Python 3.9–3.13, the build script selects the newest installed interpreter in that range instead of an unsupported Python 3.14 installation.  
@@ -1239,6 +1284,8 @@ source_bootstrap.py
 update_ui.py
 make_update_package.py
 update_helper.ps1
+License
+License.txt
 requirements.txt
 app_icon.ico
 app_icon.png
@@ -1261,16 +1308,19 @@ It installs the required packages.
 It uses pinned Nuitka, the MinGW64 toolchain managed by Nuitka, and link-time optimization to compile the application into one uncompressed, windowed EXE. It automatically accepts Nuitka's toolchain download prompt, so a missing local C compiler no longer causes a fatal error. It does not use PyInstaller, UPX, or compressed payloads. The recipient needs only the resulting EXE.
 脚本使用固定版本的 Nuitka、由 Nuitka 管理的 MinGW64 工具链和链接时优化，将程序编译为一个无压缩、无控制台窗口的 EXE。脚本会自动同意 Nuitka 的工具链下载提示，不会再因本机缺少 C 编译器而直接报 fatal error。它不使用 PyInstaller、UPX 或压缩载荷。接收者只需要最终 EXE。
 
-The EXE and its SHA-256 record are generated at the following locations.
-EXE 及其 SHA-256 校验文件会生成在以下位置。
+The local build writes the EXE, its SHA-256 checksum and a complete update ZIP to one directory.
+
+本地构建将 EXE、对应的 SHA-256 校验文件和完整更新 ZIP 写入同一目录。
 
 ```text
-PaddleOCR_PDF_to_MD_EXE\PaddleOCR_PDF_to_MD_26.12.8.01.exe
-PaddleOCR_PDF_to_MD_EXE\PaddleOCR_PDF_to_MD_26.12.8.01.exe.sha256.txt
+PaddleOCR_PDF_to_MD_EXE\PaddleOCR_PDF_to_MD_26.12.12.2.exe
+PaddleOCR_PDF_to_MD_EXE\PaddleOCR_PDF_to_MD_26.12.12.2.exe.sha256.txt
+PaddleOCR_PDF_to_MD_EXE\PaddleOCR_Update_26.12.12.2.zip
 ```
 
-Publish the EXE directly and provide the checksum alongside it. The script opens File Explorer with the generated EXE selected.
-可以直接发布该 EXE，并同时提供校验文件。脚本会自动打开资源管理器并选中生成的 EXE。
+Double-clicking the BAT opens File Explorer after a successful build. For manual publishing, attach the complete update ZIP alongside the EXE and checksum so older clients can replace the executable.
+
+双击 BAT 并成功构建后会打开资源管理器。若要手动发布，请同时上传 EXE、校验文件和完整更新 ZIP，方便支持完整更新的旧版客户端替换程序本体。
 
 The generated EXE contains the Python runtime and bundled dependencies.
 生成的 EXE 已包含 Python 运行环境和打包依赖。
@@ -1303,8 +1353,9 @@ Check whether security software blocked Python or pip.
 
 ### The Model List Still Shows an Older Version  模型列表仍然显示旧版本
 
-Confirm that the application title shows `26.12.8.01`.
-确认程序标题中显示 `26.12.8.01`。
+Confirm that the application title shows `26.12.12.2`.
+
+确认程序标题中显示 `26.12.12.2`。
 
 Check the folder from which you launched `paddleocr_pdf_to_md_gui.py` or the versioned EXE.  
 检查你启动 `paddleocr_pdf_to_md_gui.py` 或带版本号 EXE 的所在文件夹。
@@ -1382,7 +1433,7 @@ Then check the following path.
 随后检查以下路径。
 
 ```text
-PaddleOCR_PDF_to_MD_EXE\PaddleOCR_PDF_to_MD_26.12.8.01.exe
+PaddleOCR_PDF_to_MD_EXE\PaddleOCR_PDF_to_MD_26.12.12.2.exe
 ```
 
 You can also open the following text file.  
@@ -1394,14 +1445,16 @@ EXE位置.txt
 
 ### Bad Image / status 0xc0e90002   DLL 错误 / 状态 0xc0e90002
 
-The release remains one independent EXE. The current one-file build uses a stable per-user cache under `%LOCALAPPDATA%\PaddleOCR\PDFToMarkdown\26.12.8.01` instead of a random `%TEMP%\onefile_*` directory. This avoids races with Temp cleanup and lets security software inspect the extracted runtime once rather than at every launch.
-发布物仍然是一个独立 EXE。当前单文件构建使用 `%LOCALAPPDATA%\PaddleOCR\PDFToMarkdown\26.12.8.01` 下的固定用户缓存，不再使用随机 `%TEMP%\onefile_*` 目录。这样可避免与临时目录清理发生竞争，也无需安全软件在每次启动时重新检查运行组件。
+The release remains one independent EXE. The current one-file build uses a stable per-user cache under `%LOCALAPPDATA%\PaddleOCR\PDFToMarkdown\26.12.12.2` instead of a random `%TEMP%\onefile_*` directory. This avoids races with Temp cleanup and lets security software inspect the extracted runtime once rather than at every launch.
+
+发布物仍然是一个独立 EXE。当前单文件构建使用 `%LOCALAPPDATA%\PaddleOCR\PDFToMarkdown\26.12.12.2` 下的固定用户缓存，不再使用随机 `%TEMP%\onefile_*` 目录。这样可避免与临时目录清理发生竞争，也无需安全软件在每次启动时重新检查运行组件。
 
 If an older EXE reports this error, delete that old EXE and its old `%TEMP%\onefile_*` folder, rebuild with the current BAT, and send the newly generated EXE together with its SHA-256 record. The recipient should verify that the downloaded EXE hash matches before running it.
 如果旧 EXE 出现此错误，请删除旧 EXE 及其旧 `%TEMP%\onefile_*` 目录，用当前 BAT 重新构建，并将新 EXE 与 SHA-256 记录一起发送。接收者运行前应确认下载所得 EXE 的哈希一致。
 
-If the current build is interrupted during its first extraction, close the application, delete `%LOCALAPPDATA%\PaddleOCR\PDFToMarkdown\26.12.8.01`, and launch the same EXE again so it can recreate a clean cache. Do not disable antivirus protection or add an exclusion.
-如果当前构建首次释放组件时被中断，请关闭程序，删除 `%LOCALAPPDATA%\PaddleOCR\PDFToMarkdown\26.12.8.01`，然后重新启动同一个 EXE，让它重建干净缓存。不要关闭杀毒保护，也不要添加排除项。
+If the current build is interrupted during its first extraction, close the application, delete `%LOCALAPPDATA%\PaddleOCR\PDFToMarkdown\26.12.12.2`, and launch the same EXE again so it can recreate a clean cache. Do not disable antivirus protection or add an exclusion.
+
+如果当前构建首次释放组件时被中断，请关闭程序，删除 `%LOCALAPPDATA%\PaddleOCR\PDFToMarkdown\26.12.12.2`，然后重新启动同一个 EXE，让它重建干净缓存。不要关闭杀毒保护，也不要添加排除项。
 
 <a id="source-update-repair"></a>
 
@@ -1425,8 +1478,9 @@ Alternatively, replace the EXE with a newly built fixed version or install its f
 
 ### Antivirus Reports AndroidOS/Multiverze or Another Threat   杀毒软件报告 AndroidOS/Multiverze 或其他威胁
 
-The public artifact is now a single `PaddleOCR_PDF_to_MD_26.12.8.01.exe`, compiled with Nuitka rather than bundled with PyInstaller. It uses uncompressed one-file mode to avoid UPX and compressed PyInstaller bootloader patterns; no code-signing certificate is required.
-现在的公开发布物就是单个 `PaddleOCR_PDF_to_MD_26.12.8.01.exe`。它改用 Nuitka 编译，不再使用 PyInstaller 打包，并采用无压缩单文件模式，以避开 UPX 和压缩式 PyInstaller 引导器特征；不要求代码签名证书。
+The Windows build produces `PaddleOCR_PDF_to_MD_26.12.12.2.exe` in Nuitka's uncompressed one-file mode.
+
+Windows 构建使用 Nuitka 无压缩单文件模式，输出 `PaddleOCR_PDF_to_MD_26.12.12.2.exe`。
 
 The build no longer waits for an antivirus alert and then deletes the EXE. Instead, Python modules are translated to C, compiled with Nuitka's managed MinGW64 toolchain, linked with LTO, and placed in an uncompressed one-file payload. This targets the packaging characteristics that caused the previous alert while preserving direct EXE distribution.
 构建流程不再等杀毒软件告警后删除 EXE。Python 模块会转换为 C，使用 Nuitka 管理的 MinGW64 工具链编译，以 LTO 链接，并放入无压缩单文件载荷中。这样是在保留单 EXE 直接发布的同时，针对旧版告警涉及的打包特征进行处理。
@@ -1435,8 +1489,8 @@ No unsigned build system can guarantee acceptance by every antivirus engine beca
 任何无签名构建方式都无法保证被每个杀毒引擎接受，因为云信誉和启发式规则会独立变化。如果 Microsoft 仍把这一份干净的 Nuitka 构建识别为 `AndroidOS/Multiverze`，请将准确的 EXE 提交给 Microsoft Security Intelligence 并选择“错误检测”。不要关闭杀毒保护，也不要让接收者添加排除项。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\PaddleOCR_PDF_to_MD_26.12.8.01.exe
-Get-Content .\PaddleOCR_PDF_to_MD_26.12.8.01.exe.sha256.txt
+Get-FileHash -Algorithm SHA256 .\PaddleOCR_PDF_to_MD_26.12.12.2.exe
+Get-Content .\PaddleOCR_PDF_to_MD_26.12.12.2.exe.sha256.txt
 ```
 
 ### Why the Build Environment Is Recreated   为什么构建虚拟环境会被重建
@@ -1519,16 +1573,26 @@ Language detection uses only the opening sample; model checks can miss errors, a
 
 ## 14. Development and Tests   开发与测试
 
-Install dependencies and run the full suite from the source directory:  
-在源码目录安装依赖并运行完整测试：
+### Pull request checks   PR 检查
+
+Open the **Checks** tab on a pull request to see the jobs for that commit. The [update checks](.github/workflows/update-checks.yml) run Windows PowerShell and Tk tests in `native-helper`, plus the full Linux suite and version checks in `linux-regression`. Changes to the Windows workflow, build or verification scripts, launcher, source loader, dependencies, update packager or version resource also trigger a [Windows build](.github/workflows/windows-release.yml). The build starts the packaged app and checks the version it reports. Download `windows-x64` from that run’s **Artifacts** section to try the build.
+
+在 PR 的 **Checks** 页查看本次提交的检查结果。[更新检查工作流](.github/workflows/update-checks.yml) 的 `native-helper` 在 Windows 上测试 PowerShell 更新助手和 Tk 界面，`linux-regression` 运行 Linux 全套回归及版本检查。改动 Windows 发布工作流、构建或验证脚本、启动器、源码加载器、依赖、打包工具或版本资源时，还会触发 [Windows 试构建](.github/workflows/windows-release.yml)。它会启动打包后的程序，检查返回的版本号。可在这次运行的 **Artifacts** 区域下载 `windows-x64` 试用。
+
+### Local tests   本地测试
+
+Run the suite from the repository root. The Linux publishing tests use Bash, jq and PyYAML to simulate the GitHub CLI without changing any releases.
+
+在仓库根目录运行测试。Linux 发布测试使用 Bash、jq 和 PyYAML 模拟 GitHub CLI，不会修改线上发行版。
 
 ```bash
-python -m pip install -r requirements.txt pytest
+python -m pip install -r requirements.txt pytest PyYAML
 python -m pytest -v tests
 ```
 
-The standard-library runner is also available, but does not collect the pytest functions in `test_build_script.py`:  
-也可使用标准库测试运行器，但该命令不收集 `test_build_script.py` 中的 pytest 测试函数：
+The standard-library runner skips the standalone pytest functions in `test_build_script.py`.
+
+也可使用标准库测试运行器。以下命令不会收集 `test_build_script.py` 中独立的 pytest 测试函数。
 
 ```bash
 python -m unittest discover -s tests -v
@@ -1558,7 +1622,29 @@ Prompt tests cover saved overrides, runtime snapshots, request budgets and contr
 
 <a id="release-notes"></a>
 
-## 15. Version 26.12.8.01 Changes   26.12.8.01 更新说明
+## 15. Version 26.12.12.2 Changes   26.12.12.2 更新说明
+
+The OCR and translation pages share **Stop**. Cancelling during an LLM review or translation ends the local wait, keeps files already saved, and stops processing the rest of the batch. The app discards model responses that arrive after cancellation.
+
+PDF OCR 与外文翻译页共用 **停止**。在 LLM 核验或翻译阶段停止时，程序结束本地等待，保留已保存的文件，并停止处理后续文件。取消后迟到的模型结果会被丢弃。
+
+The app checks for a newer official GitHub Release at startup by default. The confirmation dialog shows both versions, GitHub release notes, and the release page. Choose **Yes** to download and verify the update, then choose **Install and restart** in the Windows EXE. Choose **No** or close the dialog to decide later.
+
+程序默认在启动时检查 GitHub 正式发行版。发现新版时，确认弹窗显示当前版本、新版版本、GitHub 发布说明和发行页地址。选择 **是** 后下载并校验，再在 Windows EXE 中选择 **安装并重启**。选择 **否** 或关闭弹窗可稍后处理。
+
+GitHub Actions can build and publish the Windows EXE and full update ZIP from a release tag. The updater tracks the installed EXE separately and offers the matching EXE if you already installed the same version from source.
+
+GitHub Actions 可根据版本标签自动构建并发布 Windows EXE 和完整更新 ZIP。软件独立检测 EXE 版本，先更新源码的用户也可补装同一版本的 EXE。
+
+Packaging changes now get a Windows trial build on the pull request. The workflow checks the EXE and update ZIP and verifies that the GUI starts before a maintainer publishes the release.
+
+涉及打包的 PR 新增 Windows 试构建。工作流会校验 EXE 和完整更新 ZIP，并在正式发布前验证程序能否启动。
+
+Version `26.12.12.2` identifies the application and launcher, Windows file and product metadata, and the build output and update ZIP filenames.
+
+应用、启动器、Windows 文件和产品版本元数据、构建输出及更新 ZIP 文件名统一使用 `26.12.12.2`。
+
+### Version 26.12.8.01   26.12.8.01 更新说明
 
 Refresh the online document parsing catalog from the PDF OCR page. New configurations recommend PaddleOCR-VL-1.8 and follow newer versions as the list updates. Existing selections remain pinned.
 

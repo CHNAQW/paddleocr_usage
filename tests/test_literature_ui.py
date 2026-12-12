@@ -320,8 +320,8 @@ class DesktopLayoutTests(unittest.TestCase):
                 controls.scan()
                 self.assertTrue(entered.wait(1))
                 self.assertTrue(controls.busy())
-                self.assertEqual(str(self.app.workspace_layout.translation_stop.cget("state")), "normal")
-                controls.stop()
+                self.assertEqual(str(self.app.stop_btn.cget("state")), "normal")
+                self.app.stop_btn.invoke()
                 deadline = time.monotonic() + 3
                 while controls.scanning and time.monotonic() < deadline:
                     self.root.update()
@@ -755,10 +755,10 @@ class DesktopLayoutTests(unittest.TestCase):
                     patch("literature_ui.messagebox.showinfo"):
                 controls.start()
                 deadline = time.monotonic() + 3
-                while (controls.thread.is_alive() or not controls.events.empty()) and time.monotonic() < deadline:
+                while (controls.thread is not None or not controls.events.empty()) and time.monotonic() < deadline:
                     self.root.update()
                     time.sleep(0.01)
-                self.assertFalse(controls.thread.is_alive())
+                self.assertIsNone(controls.thread)
                 self.assertTrue(controls.events.empty())
                 self.assertEqual(post.call_count, 3)
                 put.assert_called_once()

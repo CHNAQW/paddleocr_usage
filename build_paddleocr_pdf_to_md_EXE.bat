@@ -1,9 +1,11 @@
 @echo off
 chcp 65001 >nul
 setlocal EnableExtensions
+set "BUILD_CI="
+if /i "%~1"=="--ci" set "BUILD_CI=1"
 
 REM ============================================================
-REM 文献处理软件 26.12.8.01 EXE 打包器
+REM 文献处理软件 26.12.12.2 EXE 打包器
 REM 使用 Nuitka 原生编译为单个、无压缩 EXE，不要求代码签名证书。
 REM ============================================================
 
@@ -17,14 +19,14 @@ set "VENV=%ROOT%.venv-nuitka-2.7.12"
 set "PYTHON=%VENV%\Scripts\python.exe"
 set "OUTDIR=%ROOT%PaddleOCR_PDF_to_MD_EXE"
 set "WORKDIR=%ROOT%build\nuitka"
-set "EXE_NAME=PaddleOCR_PDF_to_MD_26.12.8.01.exe"
+set "EXE_NAME=PaddleOCR_PDF_to_MD_26.12.12.2.exe"
 set "EXE_PATH=%OUTDIR%\%EXE_NAME%"
 set "HASH_PATH=%OUTDIR%\%EXE_NAME%.sha256.txt"
 
 pushd "%ROOT%" >nul 2>nul
 
 echo ============================================================
-echo 文献处理软件 26.12.8.01 EXE 打包器
+echo 文献处理软件 26.12.12.2 EXE 打包器
 echo 输出形式：可直接对外发布的单个 EXE
 echo 当前目录：%ROOT%
 echo ============================================================
@@ -46,12 +48,17 @@ if not exist "%ICON_PNG%" (
 for %%F in (paddleocr_pdf_to_md_gui.py literature_processing.py literature_ui.py workspace_ui.py ui_i18n.py ui_translations.py prompt_templates.py advanced_settings.py task_runtime.py responsive_ui.py github_ui.py model_budget.py app_launcher.py app_updater.py update_cleanup.py source_bootstrap.py update_ui.py make_update_package.py update_helper.ps1 License License.txt) do (
     if not exist "%ROOT%%%F" (
         echo [错误] 缺少文献处理模块：%%F，请完整解压源码。
-        pause
+        if not defined BUILD_CI pause
         exit /b 1
     )
 )
 
 set "BASEPY="
+REM CI uses the x64 interpreter selected by actions/setup-python.
+if defined BUILD_CI (
+    set "BASEPY=python"
+    goto :venv_ready
+)
 REM Nuitka 2.7.12 supports Python 3.9 through 3.13. Do not use `py -3`,
 REM because it may select an unsupported Python 3.14 installation.
 py -3.13 --version >nul 2>nul
@@ -113,7 +120,7 @@ echo [提示] 首次打包会自动下载并缓存 MinGW64，无需安装 Visual
 "%PYTHON%" -m nuitka ^
   --mode=onefile ^
   --onefile-no-compression ^
-  --onefile-tempdir-spec="{CACHE_DIR}/PaddleOCR/PDFToMarkdown/26.12.8.01" ^
+  --onefile-tempdir-spec="{CACHE_DIR}/PaddleOCR/PDFToMarkdown/26.12.12.2" ^
   --mingw64 ^
   --assume-yes-for-downloads ^
   --lto=yes ^
@@ -128,8 +135,8 @@ echo [提示] 首次打包会自动下载并缓存 MinGW64，无需安装 Visual
   --company-name="文献处理软件" ^
   --product-name="文献处理软件" ^
   --file-description="文献处理软件" ^
-  --file-version=26.12.8.1 ^
-  --product-version=26.12.8.1 ^
+  --file-version=26.12.12.2 ^
+  --product-version=26.12.12.2 ^
   --output-dir="%WORKDIR%" ^
   --output-filename="%EXE_NAME%" ^
   --remove-output ^
@@ -171,8 +178,8 @@ echo 本脚本使用 Nuitka 管理的 MinGW64 原生编译、无 UPX、无压缩
 echo EXE 仍是单个文件；运行时组件固定缓存到 LocalAppData，而不使用 Temp\onefile_* 随机目录。
 echo.
 
-start "" explorer.exe /select,"%EXE_PATH%"
-pause
+if not defined BUILD_CI start "" explorer.exe /select,"%EXE_PATH%"
+if not defined BUILD_CI pause
 popd >nul 2>nul
 endlocal
 exit /b 0
@@ -184,7 +191,7 @@ goto :failed
 
 :failed
 echo.
-pause
+if not defined BUILD_CI pause
 popd >nul 2>nul
 endlocal
 exit /b 1

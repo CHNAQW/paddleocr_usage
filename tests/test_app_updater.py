@@ -106,6 +106,51 @@ class UpdateTests(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 updates.version_tuple(invalid)
 
+    def test_legacy_launchers_use_file_metadata_and_never_guess_from_the_file_name(self):
+        renamed = self.root / "PaddleOCR_PDF_to_MD_99.1.1.1.exe"
+        with patch.object(sys, "_paddleocr_exe_version", self.current, create=True), \
+                patch.object(updates, "windows_file_version") as read:
+            self.assertIsNone(updates.running_exe_version(None))
+            self.assertEqual(updates.running_exe_version(renamed), self.current)
+            read.assert_not_called()
+        with patch.object(sys, "_paddleocr_exe_version", None, create=True), \
+                patch.object(updates, "windows_file_version", side_effect=[self.version, None]) as read:
+            self.assertEqual(updates.running_exe_version(renamed), self.version)
+            self.assertIsNone(updates.running_exe_version(renamed))
+            read.assert_called_with(renamed)
+
+    def test_equal_version_source_is_rejected_and_only_a_newer_exe_can_be_staged(self):
+        for archive, app, exe in ((self.source_zip(), self.version, self.current),
+                                  (self.package(), self.version, "26.10.18.5"),
+                                  (self.package(), "26.10.18.06", self.current)):
+            with self.subTest(archive=archive, app=app, exe=exe), self.assertRaises(ValueError):
+                updates.import_package(archive, app, cache=self.cache, exe_version=exe)
+        self.assertFalse(self.cache.exists())
+        package = updates.import_package(self.package(), self.version, cache=self.cache, exe_version=self.current)
+        self.assertIsInstance(package, updates.UpdatePackage)
+        self.assertEqual(package.version, self.version)
+
+    def test_matching_program_version_install_rechecks_exe_version_and_payload(self):
+        package = updates.import_package(self.package(), self.version, cache=self.cache, exe_version=self.current)
+        def helper_ready(*args, **kwargs):
+            plan = json.loads(Path(kwargs["env"]["PADDLEOCR_UPDATE_PLAN"]).read_text(encoding="utf-8"))
+            Path(plan["handshake"]).write_text("ready")
+            return Mock()
+        with patch.object(sys, "platform", "win32"), \
+                patch.object(updates.subprocess, "Popen", side_effect=helper_ready) as popen, \
+                patch.object(updates, "windows_file_version") as read:
+            for installed, payload in ((None, self.version), (self.version, self.version),
+                                       (self.current, None), (self.current, self.current)):
+                read.return_value = payload
+                with self.assertRaises(ValueError):
+                    updates.launch_install(package, self.exe, self.version, cache=self.cache, exe_version=installed)
+            popen.assert_not_called()
+            read.return_value = "26.10.18.5"
+            plan = updates.launch_install(package, self.exe, self.version, cache=self.cache, exe_version=self.current)
+        self.assertEqual(plan["kind"], "exe")
+        self.assertEqual(plan["target"], str(self.exe))
+        popen.assert_called_once()
+
     def test_tampered_executable_is_rejected_and_cache_removed(self):
         path = self.package()
         def tamper(items):
@@ -303,6 +348,17 @@ class UpdateTests(unittest.TestCase):
 
 
 class BootstrapTests(unittest.TestCase):
+    def test_matching_source_is_skipped_after_the_exe_catches_up(self):
+        with tempfile.TemporaryDirectory() as folder:
+            cache = Path(folder) / "PaddleOCR/updates"
+            cache.mkdir(parents=True)
+            pointer = cache / "active-source.json"
+            pointer.write_text(json.dumps({"version": "26.10.31.01"}))
+            with patch.dict(os.environ, {"LOCALAPPDATA": folder}), patch.object(bootstrap, "validated_source") as read:
+                self.assertFalse(bootstrap.run_installed_source("26.10.31.1"))
+            read.assert_not_called()
+            self.assertTrue(pointer.is_file())
+
     def test_updated_module_overrides_preloaded_builtin_and_state_is_restored(self):
         with tempfile.TemporaryDirectory() as folder:
             local = Path(folder)

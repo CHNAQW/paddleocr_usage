@@ -62,7 +62,7 @@ except Exception:  # pragma: no cover - 运行时给用户明确提示
     PdfWriter = None  # type: ignore
 
 APP_NAME = "文献处理软件"
-APP_VERSION = "26.12.8.01"
+APP_VERSION = "26.12.12.2"
 CONFIG_DIR = Path(os.environ.get("APPDATA", str(Path.home()))) / "PaddleOCRBatchGUI"
 CONFIG_PATH = CONFIG_DIR / "config.json"
 LOG_FILE_NAME = "paddleocr_batch_log.txt"
@@ -1209,10 +1209,10 @@ def review_markdown_with_llm(
     chunks = [markdown[i : i + LLM_REVIEW_CHUNK_CHARS] for i in range(0, len(markdown), LLM_REVIEW_CHUNK_CHARS)] or [""]
     reviews: list[dict[str, Any]] = []
     instruction = resolve_prompt("ocr_review", prompts)
-    for index, chunk in enumerate(chunks, start=1):
-        content = json.dumps({"filename": filename, "chunk_index": index,
-                              "chunk_count": len(chunks), "markdown": chunk}, ensure_ascii=False)
-        response = cancellable_call(lambda: requests.post(
+
+    # Keep response parsing and cleanup inside the cancellable transport worker.
+    def request(content):
+        response = requests.post(
             openai_compatible_url(base_url, "chat/completions"),
             headers=auth_headers(api_key, json_content=True),
             json={
@@ -1223,23 +1223,30 @@ def review_markdown_with_llm(
                              {"role": "user", "content": content}],
             },
             timeout=timeout,
-        ), stop_checker, timeout=max(1, float(timeout)) + 20, cancelled=StopRequested)
+        )
         try:
             if not response.ok:
                 raise RuntimeError(tr('LLM 核验失败：{arg0}', arg0=api_error_message(parse_response_json(response), response.status_code)))
             payload = parse_response_json(response)
             try:
-                content = payload["choices"][0]["message"]["content"]
+                return str(payload["choices"][0]["message"]["content"])
             except (KeyError, IndexError, TypeError) as exc:
                 raise RuntimeError(tr('LLM chat/completions 响应缺少 choices[0].message.content。')) from exc
         finally:
             _close_response(response)
-        content = str(content)
+
+    for index, chunk in enumerate(chunks, start=1):
+        content = json.dumps({"filename": filename, "chunk_index": index,
+                              "chunk_count": len(chunks), "markdown": chunk}, ensure_ascii=False)
+        reply = cancellable_call(lambda: request(content), stop_checker,
+                                 timeout=max(1, float(timeout)) + 20, cancelled=StopRequested)
         if response_callback is not None:
-            response_callback(index, len(chunks), content)
-        review = _parse_llm_json(content)
+            response_callback(index, len(chunks), reply)
+        review = _parse_llm_json(reply)
         review["chunkIndex"] = index
         reviews.append(review)
+    if stop_checker():
+        raise StopRequested(tr('用户请求停止。'))
     return {
         "programVersion": APP_VERSION,
         "reviewedAt": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -2056,6 +2063,8 @@ def process_one_pdf_async(
                     tr('LLM 回答（分段 {arg0}/{arg1}）：\n{arg2}', arg0=index, arg1=total, arg2=content)
                 ),
             )
+            if stop_checker():
+                raise StopRequested(tr('用户请求停止。'))
             llm_review["attempt"] = quality_attempt
             llm_has_problem = bool(llm_review.get("hasProblem"))
             review_path = output_md_path.with_suffix(".llm-review.json")
@@ -2077,6 +2086,8 @@ def process_one_pdf_async(
                 + (tr('发现疑似转换问题。') if llm_has_problem else tr('未发现明显转换问题。'))
             )
 
+    if stop_checker():
+        raise StopRequested(tr('用户请求停止。'))
     quality_failed = too_short or llm_has_problem
     if quality_failed and quality_attempt < MAX_OCR_QUALITY_ATTEMPTS:
         reasons = []
@@ -2433,10 +2444,10 @@ class PaddleOCRBatchGUI:
                 tr('LLM 配置不完整'), tr('请先填写 LLM API Key 并选择或输入模型。'), parent=self.root
             )
             return
-        if self.manual_check_thread and self.manual_check_thread.is_alive():
+        if self.manual_check_thread is not None:
             messagebox.showwarning(tr('正在检验'), tr('已有手动 LLM 检验正在运行。'), parent=self.root)
             return
-        if self.literature.busy() or (self.worker_thread and self.worker_thread.is_alive()):
+        if self.literature.busy() or self.worker_thread is not None:
             messagebox.showwarning(tr('正在运行'), tr('请等待当前 OCR / 翻译任务完成。'), parent=self.root)
             return
         paths = self._choose_markdown_files(tr('选择要手动进行 LLM 检验的 Markdown'))
@@ -2451,7 +2462,14 @@ class PaddleOCRBatchGUI:
             target=self._manual_llm_check_worker,
             args=(paths, replace(self.config), self.literature.prompt_snapshot()), daemon=True
         )
-        self.manual_check_thread.start()
+        try:
+            self.manual_check_thread.start()
+        except RuntimeError as exc:
+            self.manual_check_thread = None
+            self.stop_btn.configure(state="disabled")
+            message = tr("后台任务失败：{arg0}", arg0=exc)
+            self.status_var.set(message)
+            self.log(message)
 
     def _manual_llm_check_worker(self, paths: list[Path], config=None, prompts=None) -> None:
         config = config or self.config
@@ -2470,6 +2488,8 @@ class PaddleOCRBatchGUI:
                         ("log", tr('LLM 回答（分段 {arg0}/{arg1}）：\n{arg2}', arg0=index, arg1=total, arg2=content))
                     ),
                 )
+                if self.stop_requested:
+                    break
                 report_path = path.with_suffix(".llm-review.json")
                 report_path.write_text(json.dumps(review, ensure_ascii=False, indent=2), encoding="utf-8")
                 results.append({"path": str(path), "review": review, "report": str(report_path)})
@@ -2477,7 +2497,7 @@ class PaddleOCRBatchGUI:
                 break
             except Exception as exc:
                 results.append({"path": str(path), "error": str(exc)})
-        self.log_queue.put(("manual_llm_done", results))
+        self.log_queue.put(("manual_llm_done", (results, self.stop_requested)))
 
     def repair_json_to_md(self) -> None:
         if self._update_in_progress():
@@ -2623,7 +2643,7 @@ class PaddleOCRBatchGUI:
         if "pdf_prepare" in self.background_jobs or self.literature.busy():
             messagebox.showwarning(tr('正在运行'), tr('请等待当前翻译任务完成。'), parent=self.root)
             return
-        if self.worker_thread and self.worker_thread.is_alive():
+        if self.worker_thread is not None:
             messagebox.showwarning(tr('正在运行'), tr('当前已有批处理任务在运行。'), parent=self.root)
             return
 
@@ -2677,11 +2697,15 @@ class PaddleOCRBatchGUI:
             if self.stop_requested:
                 self.start_btn.configure(state="normal")
                 self.stop_btn.configure(state="disabled")
+                self.status_var.set(tr("已停止。"))
                 return
             self._begin_prepared_batch(result, config, snapshot)
         def failed(exc):
             self.start_btn.configure(state="normal")
             self.stop_btn.configure(state="disabled")
+            if isinstance(exc, StopRequested):
+                self.status_var.set(tr("已停止。"))
+                return
             self.log(tr("后台任务失败：{arg0}", arg0=exc))
             self.status_var.set(tr("后台任务失败：{arg0}", arg0=exc))
         self.run_background("pdf_prepare", work, finished, failed)
@@ -2727,7 +2751,10 @@ class PaddleOCRBatchGUI:
             config.llm_api_key, config.llm_model, snapshot.get("prompts"),
         )
         self.worker_thread = threading.Thread(target=self._guard_worker, args=args, daemon=True)
-        self.worker_thread.start()
+        try:
+            self.worker_thread.start()
+        except RuntimeError as exc:
+            self.log_queue.put(("done", tr("后台任务失败：{arg0}", arg0=exc)))
 
     def manual_query_current_result(self) -> None:
         if not (self.worker_thread and self.worker_thread.is_alive()):
@@ -2738,29 +2765,31 @@ class PaddleOCRBatchGUI:
         self.status_var.set(tr('已触发手动查询，等待接口返回。'))
 
     def request_stop(self) -> None:
-        if "pdf_prepare" in self.background_jobs:
-            self.stop_requested = True
-            self.status_var.set(tr("已请求停止，正在尝试安全退出。"))
+        translation = self.literature
+        if translation.scanning or (translation.thread and translation.thread.is_alive()):
+            translation.stop()
             return
-        if not (self.worker_thread and self.worker_thread.is_alive()) and not (self.manual_check_thread and self.manual_check_thread.is_alive()):
+
+        preparing = "pdf_prepare" in self.background_jobs
+        converting = self.worker_thread and self.worker_thread.is_alive()
+        checking = self.manual_check_thread and self.manual_check_thread.is_alive()
+        if self.stop_requested or not (preparing or converting or checking):
             return
-        confirmed = messagebox.askyesno(
+        if converting and not messagebox.askyesno(
             tr('确认停止转换'),
-            tr('确定要停止当前批量转换吗？\n\n程序会尽快停止提交和查询；已经提交到 PaddleOCR 服务器的任务无法从本程序中撤销，但已保存的 jobId 可供下次继续查询。'),
+            tr('确定要停止当前批量转换吗？程序会结束 LLM 等待并停止后续处理。已提交的 PaddleOCR 任务可凭保存的 jobId 继续查询。'),
             parent=self.root,
             icon="warning",
-        )
-        if not confirmed:
+        ):
             self.log(tr('已取消停止操作，任务继续运行。'))
             return
+
         self.stop_requested = True
-        self.log(tr('已确认停止：正在安全退出当前批处理。'))
-        self.status_var.set(tr('已请求停止，正在尝试安全退出。'))
-        try:
-            self.manual_query_btn.config(state="disabled")
-            self.stop_btn.config(state="disabled")
-        except Exception:
-            pass
+        message = tr('已请求停止；正在结束等待，不再处理后续文件。')
+        self.log(message)
+        self.status_var.set(message)
+        self.manual_query_btn.configure(state="disabled")
+        self.stop_btn.configure(state="disabled")
 
     def _worker(
         self,
@@ -2918,6 +2947,8 @@ class PaddleOCRBatchGUI:
         )
         if quality_warning_count:
             summary += tr(' 警告：{arg0}（{arg1} 个文件）', arg0=tr(OCR_QUALITY_WARNING), arg1=quality_warning_count)
+        if self.stop_requested:
+            summary = tr("已停止。") + " " + summary
         write_log_line(tr('结束时间：{arg0:%Y-%m-%d %H:%M:%S}', arg0=end_time))
         write_log_line(summary)
         self.log_queue.put(("done", summary))
@@ -3050,10 +3081,11 @@ class PaddleOCRBatchGUI:
                         self.log(msg)
                         messagebox.showinfo(tr('LLM API 测试'), msg, parent=self.root)
                 elif typ == "manual_llm_done":
-                    if not (self.worker_thread and self.worker_thread.is_alive()):
-                        self.stop_btn.configure(state="disabled")
+                    results, stopped = payload
+                    self.manual_check_thread = None
+                    self.stop_btn.configure(state="disabled")
                     lines = []
-                    for item in payload:
+                    for item in results:
                         name = Path(item["path"]).name
                         if item.get("error"):
                             lines.append(tr('{arg0}：检验失败；{arg1}', arg0=name, arg1=item['error']))
@@ -3061,9 +3093,10 @@ class PaddleOCRBatchGUI:
                             conclusion = tr('发现疑似转换问题') if item["review"]["hasProblem"] else tr('未发现明显问题')
                             lines.append(tr('{arg0}：{arg1}；报告：{arg2}', arg0=name, arg1=conclusion, arg2=item['report']))
                     summary = join_text("\n", lines)
-                    self.status_var.set(tr('手动 LLM 检验完成。'))
-                    self.log(tr('手动 LLM 检验完成：\n') + summary)
-                    if not getattr(self, "manual_automatic", False):
+                    message = tr('手动 LLM 检验已停止。') if stopped else tr('手动 LLM 检验完成。')
+                    self.status_var.set(message)
+                    self.log(message + "\n" + summary if lines else message)
+                    if not stopped and not getattr(self, "manual_automatic", False):
                         messagebox.showinfo(tr('手动 LLM 检验'), summary, parent=self.root)
                 elif typ == "repair_done":
                     summary = payload.get("summary") or ""
@@ -3071,6 +3104,8 @@ class PaddleOCRBatchGUI:
                     self.status_var.set(summary)
                     messagebox.showinfo(tr('JSON修复完成'), summary, parent=self.root)
                 elif typ == "done":
+                    self.worker_thread = None
+                    self.workspace_layout.progress_visibility()
                     self.log(payload)
                     self.status_var.set(payload)
                     if self.total_files > 0 and not self.stop_requested:
@@ -3082,7 +3117,7 @@ class PaddleOCRBatchGUI:
                     self.literature.start_button.config(state="normal")
                     self.manual_query_btn.config(state="disabled")
                     self.stop_btn.config(state="disabled")
-                    if not (self.literature.snapshot or {}).get("force_auto"):
+                    if not self.stop_requested and not (self.literature.snapshot or {}).get("force_auto"):
                         messagebox.showinfo(tr('完成'), str(payload), parent=self.root)
         except queue.Empty:
             pass
@@ -3211,6 +3246,7 @@ def main() -> None:
     app = PaddleOCRBatchGUI(root)
     from app_updater import signal_ready
     root.after(250, lambda: signal_ready(APP_VERSION))
+    app.updates.schedule_automatic()
     root.mainloop()
 
 

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from source_bootstrap import requirements, run_installed_source
 
-APP_VERSION = "26.12.8.01"
+APP_VERSION = "26.12.12.2"
 
 
 def main():
@@ -16,6 +16,8 @@ def main():
         if notice:
             sys._paddleocr_source_error = notice
         sys._paddleocr_launcher = str(Path(sys.argv[0] if "__compiled__" in globals() else sys.executable).resolve())
+        # Source updates can replace the GUI's APP_VERSION but never this launcher.
+        sys._paddleocr_exe_version = APP_VERSION
         sys._paddleocr_requirements = requirements(Path(__file__).with_name("requirements.txt").read_text(encoding="utf-8-sig"))
         if run_installed_source(APP_VERSION):
             return
