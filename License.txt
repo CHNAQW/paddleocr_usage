@@ -1,56 +1,67 @@
 Literature Processing Software · 文献处理软件
-LICENSE NOTICE · 许可证说明
+许可证说明 / License notice
 =======================================================================
 
-本文件由两部分组成：先是本项目的许可说明，其后是 Creative Commons
-官方许可条款原文。原文逐字保留，未作任何修改。
-This file contains a project notice followed by the official Creative
-Commons legal code, reproduced verbatim and unmodified.
+权利人 / Rights holder    CHNAQW
+许可协议 / License        CC BY-NC 4.0 (SPDX: CC-BY-NC-4.0)
+许可性质 / License type   代码公开，所用许可证未获 OSI 认可
+                          Source-available under a non-OSI-approved license
+官方原文 / Legal code
+https://creativecommons.org/licenses/by-nc/4.0/legalcode.en
+项目说明 / Project terms (README.md § 16)
+https://github.com/CHNAQW/paddleocr_usage#license
 
+以下摘要不改变许可条件。请参阅下方 CC BY-NC 4.0 原文和 README.md
+第 16 节的学术用途附加许可及相关说明。
+This summary does not change the license terms. See the CC BY-NC 4.0
+legal code below and section 16 of README.md for the additional academic
+permissions and related notices.
+
+非商业使用 / Noncommercial use
 -----------------------------------------------------------------------
-许可概览 / At a glance
+可出于非商业目的复制、修改和再分发本项目的许可材料。须保留著作权、
+许可证及署名声明，并明确说明是否作过修改。
+You may copy, modify and redistribute the licensed materials for
+noncommercial purposes. Retain copyright, license and attribution
+notices and indicate whether you made any changes.
+
+学术用途附加许可 / Additional academic permissions
 -----------------------------------------------------------------------
+即使下列使用可能被视为商业使用，许可人也特别允许这两类学术用途。
+The Licensor also permits the following academic uses even when they
+might otherwise be considered commercial.
 
-  Project       Literature Processing Software · 文献处理软件
-  Rights holder CHNAQW
-  SPDX          CC-BY-NC-4.0
-  Type          source-available · not OSI-approved open source
-  Full text     Attribution-NonCommercial 4.0 International (below)
-  Details       README.md, section 16
+1. 研究生可在学术会议、论坛、工作坊、研讨会、学位论文答辩及类似
+   学术活动中使用、修改、演示和展示本软件及其他许可材料。
+   Graduate students may use, modify, demonstrate and present the
+   software and other licensed materials at academic conferences,
+   forums, workshops, seminars, thesis defences and similar events.
 
+2. 使用者可在学术研究或学术出版中使用本软件及其他许可材料，即使
+   作者因此获得版税、稿酬、出版报酬或其他类似报酬。
+   You may use the software and other licensed materials in academic
+   research or publications even when an author receives royalties,
+   honoraria, publication payments or comparable compensation.
+
+上述活动确有合理需要时，可引用适量源码、展示界面截图、说明工作流程
+和展示生成结果。署名义务仍然适用。第三方材料的权利归属不变。
+Where reasonably necessary for these activities, you may quote source
+code excerpts, show screenshots, describe workflows and present results.
+Attribution requirements still apply. Third-party rights remain unchanged.
+
+须事先取得书面许可的用途 / Uses requiring prior written permission
 -----------------------------------------------------------------------
-许可范围 / What is permitted
------------------------------------------------------------------------
-
-  Permitted     Noncommercial use, modification and redistribution,
-                with attribution and a note of any changes.
-                非商业使用、修改与再分发，须保留署名并说明是否修改。
-
-  Permitted     Academic conferences, forums, workshops, seminars
-                and graduate thesis-defence demonstrations.
-                研究生在学术会议、论坛、工作坊、研讨会、学位答辩的演示。
-
-  Permitted     Academic research and publishing that earns
-                royalties, honoraria or comparable compensation.
-                获稿酬、版税或出版报酬的学术研究与出版。
-
-  Not granted   Sale, rental, paid licensing, paid hosting,
-                provision as a paid service, integration into a commercial
-                product or service, use on behalf of a for-profit entity.
-                上述行为须事先取得许可人的书面许可。
-
------------------------------------------------------------------------
-说明 / Notice
------------------------------------------------------------------------
-
- 本说明页眉仅为阅读便利，不增加、不减少任何许可权利或义务；许可条款
- 以其下的 CC BY-NC 4.0 原文及 README 第 16 节为准。
- This notice header is for convenience only and adds or removes no
- rights; the CC BY-NC 4.0 text below and section 16 of README.md govern.
+学术用途附加许可不涵盖出售、出租、有偿授权、商业托管、将软件作为
+收费服务提供、将软件整合进商业产品或服务，或代表营利性主体使用软件。
+上述行为须事先取得许可人的书面许可。
+The additional academic permissions do not cover sale, rental, paid
+licensing, commercial hosting, offering the software as a paid service,
+incorporating it into a commercial product or service, or using it on
+behalf of a for-profit entity. These uses require the Licensor's prior
+written permission.
 
 =======================================================================
-以下为 Creative Commons 官方条款原文，逐字保留、未作任何修改。
-The official Creative Commons legal code follows, verbatim and unmodified.
+Creative Commons 官方许可条款原文 / Creative Commons legal code
 =======================================================================
 
 Attribution-NonCommercial 4.0 International

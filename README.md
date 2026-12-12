@@ -2,11 +2,11 @@
 
 This is an executable (and the original `.py` script for Linux and macOS users!) that uses PaddleOCR to convert scanned, non-searchable **Chinese** PDFs into searchable `.md` and `.json` files (`.md` is much easier for AI to read and understand than PDF!).
 
-For more information, please read the README. Terms And Condition please read below.
+For terms of use, see [section 16](#license).
 
 这是一个可执行程序（还附带了供 Linux 和 macOS 用户使用的原始 `.py` 脚本！），通过 PaddleOCR 将扫描版、不可检索的**中文** PDF 转换为可检索的 `.md` 和 `.json` 文件（对 AI 来说，`.md` 可比 PDF 好读、好理解多了！）。
 
-更多信息请参阅 README，使用条件请见下方条款。
+使用条件请参阅[第 16 节](#license)。
 
 
 **Version: 26.12.12.2**
@@ -172,9 +172,9 @@ pypdf
 The package normally contains the following current-version files.  
 安装包通常包含以下当前版本文件。
 
-Keep the 18 Python modules listed below in the same folder, along with `update_helper.ps1`.
+Keep the 18 Python modules listed below in the same folder as `update_helper.ps1` and `License.txt`.
 
-将下方列出的 18 个 Python 模块与 `update_helper.ps1` 放在同一文件夹中。
+将下方列出的 18 个 Python 模块与 `update_helper.ps1`、`License.txt` 放在同一文件夹中。
 
 ```text
 paddleocr_pdf_to_md_gui.py
@@ -202,7 +202,6 @@ README.md
 app_icon.ico
 app_icon.png
 version_info_26.12.12.2.txt
-License
 License.txt
 requirements.txt
 使用说明.txt
@@ -496,8 +495,9 @@ Open **Preferences → Advanced**, choose one of 14 LLM task roles, edit its ins
 Default translation instructions require full paragraph-by-paragraph coverage, faithful negation/conditions/causal meaning, consistent terms, and preservation of numbers, units, citations, tables, footnotes, references, code, formulas and links. Independent checks focus on omissions and mistranslations, including shared omissions in both drafts. A response claiming `has_problem=false` while listing issues, omissions or mistranslations is treated as unresolved rather than approved. This strengthens the existing optional checks without adding extra default model calls.  
 默认翻译指令要求逐段完整覆盖，保留否定、条件与因果关系，统一术语，并保留数字、单位、引文、表格、脚注、参考文献、代码、公式和链接。独立核验重点检查漏译、误译及两稿共同遗漏；模型虽返回 `has_problem=false` 却列出问题、遗漏或误译时，软件仍按待处理结果执行。沿用已有可选核验流程，不额外增加默认模型调用。
 
-Open **Preferences → Legal notices** to read and copy the bundled `License` verbatim. Its text is preserved in both interface languages. The Windows EXE bundles the license; source updates also carry an identical `License.txt` compatibility copy so older update-enabled EXEs can display it after upgrading. The repository license terms are unchanged.  
-打开 **偏好设置 → 法律声明**，可阅读、选择并复制随附 `License` 原文，中英文界面均保留原始条款。Windows EXE 内含许可证；源码包另带逐字节相同的 `License.txt` 兼容副本，使旧版更新器升级后也能显示。未修改仓库许可条款。
+Open **Preferences → Legal notices** to read or copy [`License.txt`](License.txt) in either interface language. The Windows EXE and source ZIP include the same file. Its `.txt` extension lets older updaters extract it.
+
+打开 **偏好设置 → 法律声明**，可阅读、选择或复制 [`License.txt`](License.txt) 原文。切换界面语言不会改变原文。Windows EXE 与源码包使用同一份许可证，保留 `.txt` 扩展名以兼容旧版更新器。
 
 ### Copy Interface Text   复制界面文字
 
@@ -1290,7 +1290,6 @@ source_bootstrap.py
 update_ui.py
 make_update_package.py
 update_helper.ps1
-License
 License.txt
 requirements.txt
 app_icon.ico
@@ -1781,22 +1780,23 @@ Under CC BY-NC 4.0, users may copy, redistribute, modify, and build upon the lic
 | SPDX 标识 / Identifier | `CC-BY-NC-4.0` |
 | 许可性质 / License type | 代码公开软件，**非** OSI 认可的开源许可<br />Source-available software, **not** OSI-approved open source |
 | 权利人 / Copyright holder | `CHNAQW` |
-| 许可证全文 / Full legal text | [`License`](License)（兼容副本 / byte-identical copy: [`License.txt`](License.txt)） |
-| 附加许可 / Additional permissions | 学术会议、论坛、工作坊、学位答辩、获酬学术出版 —— 见下文<br />Academic conferences, forums, workshops, thesis defences, paid academic publishing — see below |
-| 商业授权 / Commercial licensing | 需事先书面许可，请联系权利人<br />Prior written permission required — contact the Licensor |
+| 许可证全文 / Full legal text | [`License.txt`](License.txt) |
+| 附加许可 / Additional permissions | 研究生学术活动、作者获酬的学术研究与出版<br />Graduate students’ academic activities and research or publications for which authors receive compensation |
+| 商业授权 / Commercial licensing | 超出下述附加许可的商业用途须事先取得书面许可<br />Commercial uses outside the additional permissions below require prior written permission |
 
 ### 许可卡片 / License card
 
-| ✅ 允许 / Permissions | ⚠️ 限制 / Limitations | ⓘ 条件 / Conditions |
-| --- | --- | --- |
-| 非商业使用<br />Noncommercial use | 商业使用需事先书面许可<br />Commercial use needs written permission | 保留许可证与版权声明<br />Keep the license and copyright notice |
-| 修改与再分发<br />Modify and redistribute | 收费托管、出售、有偿授权<br />Paid hosting, sale, paid licensing | 说明是否修改<br />Indicate whether changes were made |
-| 学术会议、答辩演示<br />Academic conferences and defence demos | 整合进商业产品或服务<br />Bundling into a commercial product or service | 学术附加许可<br />Additional academic permissions |
-| 获稿酬的学术出版<br />Publishing that earns honoraria | 代表营利性主体使用<br />Use on behalf of a for-profit entity | 不提供担保，责任受限<br />No warranty; liability limited |
-| 引用源码片段、界面截图与结果<br />Source excerpts, screenshots and results | — | 第三方组件仍适用其自身许可<br />Third-party components keep their own terms |
+| 使用情形 / Use | 适用条件 / Conditions |
+| --- | --- |
+| 非商业使用、修改与再分发<br />Noncommercial use, modification and redistribution | 保留著作权、许可证及署名声明，说明是否修改<br />Retain copyright, license and attribution notices and indicate whether you made changes |
+| 研究生在学术会议、答辩等活动中使用或演示<br />Use or demonstrations by graduate students at conferences, thesis defences and similar events | 适用下文第 1 项附加许可<br />See additional permission 1 below |
+| 作者获稿酬、版税等报酬的学术研究与出版<br />Academic research or publications for which authors receive honoraria, royalties or similar payments | 适用下文第 2 项附加许可<br />See additional permission 2 below |
+| 引用源码、展示截图、介绍流程或展示结果<br />Code excerpts, screenshots, workflow descriptions and results | 附加许可涵盖上述学术活动合理所需的范围。第三方权利仍适用。<br />Covered to the extent reasonably necessary for those academic activities. Third-party rights still apply. |
+| 出售、出租、有偿授权、商业托管、收费服务、整合进商业产品或服务、代表营利性主体使用<br />Sale, rental, paid licensing, commercial hosting, paid services, integration into commercial products or services, or use on behalf of a for-profit entity | 须事先取得许可人的书面许可<br />Prior written permission from the Licensor is required |
 
-> 本卡片只是便于阅读的摘要，**不构成许可条款**，也不改变任何许可权利或义务；一切以 CC BY-NC 4.0 正文、下文附加许可及 [`License`](License) 全文为准。  
-> This card is a readability aid only and **does not modify the license** in any way; the CC BY-NC 4.0 legal code, the additional permissions below, and the full [`License`](License) text govern.
+> 本表仅作摘要。许可条件以 [CC BY-NC 4.0 正文](License.txt) 和下方的学术用途附加许可为准。
+>
+> This table summarises the [CC BY-NC 4.0 legal code](License.txt) and the additional academic permissions below. It does not change their terms.
 
 ### Additional Academic Permissions   学术用途附加许可
 
@@ -1829,10 +1829,15 @@ Users who copy, modify, redistribute, demonstrate, present, or describe the lice
 Users must clearly indicate whether modifications have been made.  
 使用者还应明确说明是否对许可材料进行了修改。
 
-**建议署名格式 / Suggested attribution** —— 便于合规的推荐写法，非强制措辞 / a recommended form for compliance, not a mandatory wording:
+**署名示例 / Example attribution**
 
-> Based on *Literature Processing Software / 文献处理软件* by CHNAQW, licensed under CC BY-NC 4.0. Changes were made.  
-> 基于 CHNAQW 的《文献处理软件》，依 CC BY-NC 4.0 许可使用，并已作修改。
+> Based on *Literature Processing Software / 文献处理软件* by [CHNAQW](https://github.com/CHNAQW/paddleocr_usage), licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+>
+> 基于 [CHNAQW](https://github.com/CHNAQW/paddleocr_usage) 的《文献处理软件》，依 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) 许可使用。
+
+请按实际情况补充“已作修改”或“未作修改”。以上措辞仅供参考。
+
+Add “Changes were made” or “No changes were made” as appropriate. The wording is illustrative.
 
 ### Software Distribution Notice  软件分发说明
 

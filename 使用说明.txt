@@ -2,7 +2,7 @@
 本版在停止时主动断开 LLM 请求，并在启动发现新版 GitHub Release 时显示发布说明和更新确认弹窗。
 
 启动
-1. 完整解压源码，保留十八个 Python 模块及 update_helper.ps1、requirements.txt、License、License.txt 与图标。
+1. 完整解压源码，保留十八个 Python 模块及 update_helper.ps1、requirements.txt、License.txt 与图标。
 2. Windows 双击 start_paddleocr_pdf_to_md_SAFE.bat。
 3. 首次使用需要 Python 3.9+ 和网络；Linux/macOS 使用带 Tkinter 的 Python 运行主入口。
 
@@ -80,8 +80,8 @@ PaddleOCR 的服务／模型／Token 与 GitHub 上传 Token 独立。
 模型列出遗漏／误译／问题却同时声称通过时，程序仍标记待处理，不增加默认核验调用次数。
 
 法律声明（偏好设置 → 法律声明）
-完整展示原始 License，可选择文字或点击“复制许可证全文”；界面切换英文时也保持许可证原文。
-Windows EXE 内置许可证，源码提供逐字节相同的 License.txt，使旧版更新器升级后也能显示。本次未修改许可条款。
+可阅读 License.txt 原文，选择文字或点击“复制许可证全文”。切换界面语言不会改变原文。
+Windows EXE 与源码包均使用 License.txt，旧版更新器也能提取。学术用途附加许可及书面授权范围详见 README.md 第 16 节。
 
 处理问题弹窗
 显示具体问题、原文、第一稿、第二稿（如有）及完整报告。
@@ -161,4 +161,4 @@ Actions → Windows release → Run workflow 可试构建并下载 windows-x64 �
 界面、文件名以及 Windows 文件和产品版本均为 26.12.12.2。
 版本更新不代表 EXE 已编译发布；不要关闭安全防护或添加排除项。
 
-详细操作、限制、费用、隐私和使用条件请阅读 README.md 与 License。
+详细操作、限制、费用、隐私和使用条件请阅读 README.md 与 License.txt。

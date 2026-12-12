@@ -45,7 +45,7 @@ EN_MESSAGES = {
     "恢复默认提示词": "Restore default prompts",
     "是否恢复所有任务的默认提示词？当前自定义内容将被替换。": "Restore the default prompts for all tasks? This replaces your current custom instructions.",
     "法律声明与许可证": "Legal notices and license",
-    "以下显示项目随附的 License 原文。可选择文字或复制全文；界面切换语言不会改写许可证。": "The project's bundled License is shown below. Select text or copy it all. Changing the interface language leaves the license unchanged.",
+    "以下为随附的许可证原文。可选择文字或复制全文，切换界面语言不会改写许可证。": "Select text or copy the full license below. The license stays in its original language when you switch the interface language.",
     "无法读取随附许可证：{arg0}": "Cannot read the bundled license: {arg0}",
     "复制许可证全文": "Copy full license",
     "OCR 质量核验": "OCR quality review",
