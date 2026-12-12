@@ -41,7 +41,7 @@ class BudgetTests(unittest.TestCase):
         self.assertEqual(limits.output_limit, 8000)
         response = Mock(ok=True)
         response.json.return_value = {"choices": [{"finish_reason": "stop", "message": {"content": "OK"}}]}
-        with patch.object(lp.requests, "post", return_value=response) as post:
+        with patch.object(lp.requests.Session, "post", return_value=response) as post:
             lp.chat(profile, "translate", {"source": "paper"})
         self.assertEqual(post.call_args.kwargs["json"]["max_tokens"], 8000)
 
@@ -126,7 +126,7 @@ class BudgetTests(unittest.TestCase):
         self.assertEqual("".join(chunks), text)
 
     def test_tiny_budget_fails_before_sending_an_oversized_request(self):
-        with self.assertRaises(BudgetExceeded), patch.object(lp.requests, "post") as post:
+        with self.assertRaises(BudgetExceeded), patch.object(lp.requests.Session, "post") as post:
             lp.chat(self.profile(input_limit=100), "long prompt", {"source": "paper"})
         post.assert_not_called()
 
@@ -140,11 +140,11 @@ class BudgetTests(unittest.TestCase):
         self.assertEqual(catalog.limits["model"].input_limit, 32000)
 
     def test_known_output_cap_is_sent_so_large_translations_do_not_use_a_small_server_default(self):
-        response = Mock(ok=True)
+        response = Mock(ok=True, headers={"Content-Type": "application/json"})
         response.json.return_value = {"choices": [{"finish_reason": "stop", "message": {"content": "OK"}}]}
         for profile, cap in ((lp.ModelProfile("https://api.deepseek.com/v1", "secret", "deepseek-flash"), 256000),
                              (self.profile(input_limit=32000, output_limit=8000), 8000)):
-            with self.subTest(model=profile.model), patch.object(lp.requests, "post", return_value=response) as post:
+            with self.subTest(model=profile.model), patch.object(lp.requests.Session, "post", return_value=response) as post:
                 lp.chat(profile, "translate", {"source": "paper"})
             self.assertEqual(post.call_args.kwargs["json"]["max_tokens"], cap)
 
