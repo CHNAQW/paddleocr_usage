@@ -1,5 +1,6 @@
 from pathlib import Path
 import ast
+import hashlib
 import re
 
 
@@ -60,7 +61,7 @@ def test_source_launchers_check_all_required_workspace_modules():
     """A partial source download should fail clearly before opening the application."""
     for name in ("start_paddleocr_pdf_to_md_SAFE.bat", "build_paddleocr_pdf_to_md_EXE.bat"):
         script = BUILD_SCRIPT.with_name(name).read_text(encoding="utf-8")
-        assert "(paddleocr_pdf_to_md_gui.py literature_processing.py literature_ui.py workspace_ui.py ui_i18n.py ui_translations.py prompt_templates.py advanced_settings.py task_runtime.py responsive_ui.py github_ui.py model_budget.py app_launcher.py app_updater.py update_cleanup.py source_bootstrap.py update_ui.py make_update_package.py update_helper.ps1 License License.txt)" in script
+        assert "(paddleocr_pdf_to_md_gui.py literature_processing.py literature_ui.py workspace_ui.py ui_i18n.py ui_translations.py prompt_templates.py advanced_settings.py task_runtime.py responsive_ui.py github_ui.py model_budget.py app_launcher.py app_updater.py update_cleanup.py source_bootstrap.py update_ui.py make_update_package.py update_helper.ps1 License.txt)" in script
 
 
 def test_frozen_launcher_and_update_resources_are_bundled():
@@ -71,12 +72,16 @@ def test_frozen_launcher_and_update_resources_are_bundled():
     assert 'SCRIPT=%ROOT%app_launcher.py' in script
     assert '--include-data-files="%ROOT%requirements.txt=requirements.txt"' in script
     assert '--include-data-files="%ROOT%update_helper.ps1=update_helper.ps1"' in script
-    assert '--include-data-files="%ROOT%License=License"' in script
+    assert '--include-data-files="%ROOT%License.txt=License.txt"' in script
     assert '"%ROOT%make_update_package.py" "%EXE_PATH%"' in script
 
 
-def test_license_compatibility_copy_matches_the_canonical_license():
-    # Pre-.03 source importers only extract recognized extensions. Keep a
-    # verbatim .txt copy so the legal page also works after an older EXE updates.
+def test_single_license_preserves_cc_legal_code():
+    # The .txt extension also lets older source importers extract the license.
     root = BUILD_SCRIPT.parent
-    assert root.joinpath("License.txt").read_bytes() == root.joinpath("License").read_bytes()
+    assert not (root / "License").exists()
+    text = (root / "License.txt").read_text(encoding="utf-8")
+    # Pin the original CC BY-NC 4.0 text in this project, independent of our notice
+    # and checkout line endings. https://creativecommons.org/licenses/by-nc/4.0/legalcode.txt
+    code = text[text.index("Attribution-NonCommercial 4.0 International\n\n"):]
+    assert hashlib.sha256(code.encode()).hexdigest() == "3711f963c05d0be80d53e5923308a6dee31b203da23435c9cfb7c7b6e4dd5e19"

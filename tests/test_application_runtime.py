@@ -130,7 +130,8 @@ class ApplicationRuntimeTests(unittest.TestCase):
         for transport, invoke in (
                 ("get", lambda: application.fetch_openai_compatible_models("https://example.invalid/v1", "key")),
                 ("post", lambda: application.check_openai_compatible_api("https://example.invalid/v1", "key", "model"))):
-            with self.subTest(transport=transport), patch.object(application.requests, transport, return_value=response):
+            client = application.requests.Session if transport == "post" else application.requests
+            with self.subTest(transport=transport), patch.object(client, transport, return_value=response):
                 response.close.reset_mock()
                 with self.assertRaises(RuntimeError):
                     invoke()

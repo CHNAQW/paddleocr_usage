@@ -45,7 +45,7 @@ if not exist "%ICON_PNG%" (
     goto :failed
 )
 
-for %%F in (paddleocr_pdf_to_md_gui.py literature_processing.py literature_ui.py workspace_ui.py ui_i18n.py ui_translations.py prompt_templates.py advanced_settings.py task_runtime.py responsive_ui.py github_ui.py model_budget.py app_launcher.py app_updater.py update_cleanup.py source_bootstrap.py update_ui.py make_update_package.py update_helper.ps1 License License.txt) do (
+for %%F in (paddleocr_pdf_to_md_gui.py literature_processing.py literature_ui.py workspace_ui.py ui_i18n.py ui_translations.py prompt_templates.py advanced_settings.py task_runtime.py responsive_ui.py github_ui.py model_budget.py app_launcher.py app_updater.py update_cleanup.py source_bootstrap.py update_ui.py make_update_package.py update_helper.ps1 License.txt) do (
     if not exist "%ROOT%%%F" (
         echo [错误] 缺少文献处理模块：%%F，请完整解压源码。
         if not defined BUILD_CI pause
@@ -130,7 +130,7 @@ echo [提示] 首次打包会自动下载并缓存 MinGW64，无需安装 Visual
   --include-data-files="%ICON_ICO%=app_icon.ico" ^
   --include-data-files="%ICON_PNG%=app_icon.png" ^
   --include-data-files="%ROOT%requirements.txt=requirements.txt" ^
-  --include-data-files="%ROOT%License=License" ^
+  --include-data-files="%ROOT%License.txt=License.txt" ^
   --include-data-files="%ROOT%update_helper.ps1=update_helper.ps1" ^
   --company-name="文献处理软件" ^
   --product-name="文献处理软件" ^

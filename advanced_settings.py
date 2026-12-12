@@ -167,12 +167,12 @@ class AdvancedPromptSettings:
 
 def read_license(directory=None):
     directory = Path(directory) if directory is not None else Path(__file__).resolve().parent
-    # Older installed updaters only extract .txt assets from a source ZIP.
-    for name in ("License", "License.txt"):
+    # Prefer the current file if an older installation left License beside it.
+    for name in ("License.txt", "License"):
         path = directory / name
         if path.is_file():
             return path.read_text(encoding="utf-8-sig")
-    raise FileNotFoundError("License / License.txt")
+    raise FileNotFoundError("License.txt")
 
 
 class LegalNotice:
@@ -183,7 +183,7 @@ class LegalNotice:
         header.grid(row=0, column=0, sticky="ew", pady=(0, 8))
         header.columnconfigure(0, weight=1)
         AdaptiveLabel(header, text=tr("法律声明与许可证"), style="CardTitle.TLabel").grid(row=0, column=0, sticky="ew")
-        AdaptiveLabel(header, text=tr("以下显示项目随附的 License 原文。可选择文字或复制全文；界面切换语言不会改写许可证。"),
+        AdaptiveLabel(header, text=tr("以下为随附的许可证原文。可选择文字或复制全文，切换界面语言不会改写许可证。"),
                       style="Subtitle.TLabel").grid(row=1, column=0, sticky="ew", pady=(5, 0))
         area = FlexibleText(page, readonly=True)
         area.hide_when_short = [header]

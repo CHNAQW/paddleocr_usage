@@ -65,7 +65,7 @@ class SyncTests(unittest.TestCase):
         markdown = 'OCR body\nsecond line'
         response = Mock(ok=True)
         response.json.return_value = {'choices': [{'message': {'content': '{"has_problem": false, "issues": []}'}}]}
-        with patch.object(application.requests, 'post', return_value=response):
+        with patch.object(application.requests.Session, 'post', return_value=response):
             report = application.review_markdown_with_llm(markdown, path.name, 'https://api.example.invalid/v1', 'key', 'model')
         path.write_bytes((markdown + '\n').replace('\n', '\r\n').encode())
         path.with_suffix('.llm-review.json').write_text(json.dumps(report))
