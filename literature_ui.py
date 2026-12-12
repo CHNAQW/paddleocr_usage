@@ -492,7 +492,7 @@ class LiteratureControls:
 
     def stop(self):
         self.cancel_event.set()
-        message = tr('已请求停止；正在结束等待，不再处理后续文件。')
+        message = tr('已请求停止。程序将断开正在进行的 LLM 请求，跳过后续文件。')
         self.status.set(message)
         self.app.status_var.set(message)
         self.app.stop_btn.configure(state="disabled")

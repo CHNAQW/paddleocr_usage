@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import queue
+import socket
 import threading
 import time
 
@@ -88,6 +89,79 @@ def cancellable_call(work, stop=lambda: False, timeout=900, cancelled=TaskCancel
             raise value
     finally:
         acknowledged.set()
+
+
+def _chat_adapter(connected):
+    """Observe this session's sockets before sending the first HTTP request."""
+    from requests.adapters import HTTPAdapter
+
+    def tracked_pool(pool):
+        class Connection(pool.ConnectionCls):
+            def connect(self):
+                super().connect()
+                connected(self.sock)
+
+        class Pool(pool):
+            ConnectionCls = Connection
+
+        return Pool
+
+    def track(manager):
+        # urllib3 shares the default mapping. Never modify it or the connection
+        # classes used by OCR, updates, uploads or another concurrent chat.
+        manager.pool_classes_by_scheme = {
+            scheme: tracked_pool(pool) for scheme, pool in manager.pool_classes_by_scheme.items()
+        }
+
+    class ChatAdapter(HTTPAdapter):
+        def init_poolmanager(self, *args, **kwargs):
+            super().init_poolmanager(*args, **kwargs)
+            track(self.poolmanager)
+
+        def proxy_manager_for(self, proxy, **kwargs):
+            if proxy not in self.proxy_manager:
+                track(super().proxy_manager_for(proxy, **kwargs))
+            return self.proxy_manager[proxy]
+
+    return ChatAdapter()
+
+
+def cancellable_chat(work, stop, timeout=900, cancelled=TaskCancelled):
+    """Run work(session) with a dedicated connection that Stop can interrupt."""
+    import requests
+
+    aborted = threading.Event()
+    active_socket = None
+
+    def connected(sock):
+        nonlocal active_socket
+        # urllib3 wraps the socket for HTTPS over an HTTPS proxy.
+        active_socket = getattr(sock, "socket", sock)
+        # A connect/TLS handshake can finish after Stop and even after the UI
+        # has cleared its stop flag for a new batch. Never send the old prompt.
+        if aborted.is_set() or stop():
+            sock.close()
+            raise cancelled(tr("用户已停止。"))
+
+    def request():
+        with requests.Session() as session:
+            for scheme in ("http://", "https://"):
+                session.mount(scheme, _chat_adapter(connected))
+            return work(session)
+
+    try:
+        return cancellable_call(request, stop, timeout=timeout, cancelled=cancelled)
+    except (cancelled, TimeoutError):
+        aborted.set()
+        sock = active_socket
+        if sock is not None:
+            # Response.close() may wait on the reader's lock. Shutdown wakes
+            # even a read blocked before the first response header or token.
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass  # The worker already closed it.
+        raise
 
 
 def drain_events(events, limit=60, seconds=.012):
