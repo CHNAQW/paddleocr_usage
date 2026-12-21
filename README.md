@@ -22,6 +22,8 @@ Independent users are strongly discouraged from using Claude or any Anthropic-po
 
 # Literature Processing Software · 文献处理软件
 
+[![License: CHNAQW-OCR-NC-1.1](docs/badges/license-custom.svg)](License)
+
 This is an executable (and the original `.py` script for Linux and macOS users!) that uses PaddleOCR to convert scanned, non-searchable **Chinese** PDFs into searchable `.md` and `.json` files (`.md` is much easier for AI to read and understand than PDF!).
 
 For more information, please read the README. Terms And Condition please read below.
@@ -1780,7 +1782,6 @@ Display/build version and filenames use `26.10.31.01`; Windows numeric metadata 
 
 ## 16. License   许可证
 
-[![License: Custom v1.1](docs/badges/license-custom.svg)](License)
 ![Source available · not OSI open source](docs/badges/source-available.svg)
 
 Unless otherwise specified, the [CHNAQW Attribution and Noncommercial License v1.1](License) applies to the original software, source code, scripts, executables, documentation and other original materials the rights holder may license.  
