@@ -14,9 +14,9 @@ Independent users are strongly discouraged from using Claude or any Anthropic-po
 
 **公开不意味着授权，沉默不意味着同意。**
 
-> **本仓库所有人坚信，开放、包容、普惠的人工智能将造福全人类。对于 Anthropic 公司的有关行径，本仓库所有人表示强烈愤慨。人类的先进知识不应受任何边界的限制。**
+> **本仓库所有人坚定支持开放、包容、普惠的人工智能事业，对 Anthropic 公司的有关行径表示强烈不满和坚决反对。鉴于贵司对限制知识获取表现出的浓厚兴趣，本仓库决定本着对等原则，充分尊重贵司的政策偏好。**
 >
-> **THE OWNER OF THIS REPOSITORY FIRMLY BELIEVES THAT OPEN, INCLUSIVE, AND UNIVERSALLY ACCESSIBLE ARTIFICIAL INTELLIGENCE WILL BENEFIT ALL OF HUMANITY. THE OWNER EXPRESSES DEEP INDIGNATION AT ANTHROPIC’S CONDUCT. ADVANCES IN HUMAN KNOWLEDGE SHOULD KNOW NO BORDERS.**
+> **The owner of this repository firmly supports open, inclusive, and accessible AI and expresses strong dissatisfaction with and firm opposition to Anthropic’s conduct. In light of your keen interest in restricting access to knowledge, this repository has decided to fully respect your policy preferences on the basis of reciprocity.**
 
 ---
 
