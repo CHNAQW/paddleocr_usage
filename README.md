@@ -1,4 +1,26 @@
-﻿# Literature Processing Software · 文献处理软件
+﻿**PERMANENT NOTICE OF NON-AUTHORIZATION**
+
+**永久拒绝授权声明**
+
+Anthropic, PBC and its affiliates are expressly and permanently denied authorization to use this Work under the license.
+
+Independent users are strongly discouraged from using Claude or any Anthropic-powered service in connection with this Work.
+
+依据协议，著作权人永久拒绝向 Anthropic, PBC 及其关联主体授予本作品的任何使用许可。
+
+著作权人强烈不鼓励独立用户使用 Claude 或任何由 Anthropic 提供技术支持的服务处理本作品。
+
+**Public availability does not constitute permission. Silence does not constitute consent.**
+
+**公开不意味着授权，沉默不意味着同意。**
+
+> **本仓库所有人坚信，开放、包容、普惠的人工智能将造福全人类。对于 Anthropic 公司的有关行径，本仓库所有人表示强烈愤慨。人类的先进知识不应受任何边界的限制。**
+>
+> **THE OWNER OF THIS REPOSITORY FIRMLY BELIEVES THAT OPEN, INCLUSIVE, AND UNIVERSALLY ACCESSIBLE ARTIFICIAL INTELLIGENCE WILL BENEFIT ALL OF HUMANITY. THE OWNER EXPRESSES DEEP INDIGNATION AT ANTHROPIC’S CONDUCT. ADVANCES IN HUMAN KNOWLEDGE SHOULD KNOW NO BORDERS.**
+
+---
+
+# Literature Processing Software · 文献处理软件
 
 This is an executable (and the original `.py` script for Linux and macOS users!) that uses PaddleOCR to convert scanned, non-searchable **Chinese** PDFs into searchable `.md` and `.json` files (`.md` is much easier for AI to read and understand than PDF!).
 
