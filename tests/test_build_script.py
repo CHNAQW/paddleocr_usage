@@ -76,12 +76,12 @@ def test_frozen_launcher_and_update_resources_are_bundled():
     assert '"%ROOT%make_update_package.py" "%EXE_PATH%"' in script
 
 
-def test_single_license_preserves_cc_legal_code():
-    # The .txt extension also lets older source importers extract the license.
+def test_bundled_license_matches_official_project_license():
+    # License is the published URL. Older source importers require the .txt copy.
     root = BUILD_SCRIPT.parent
-    assert not (root / "License").exists()
-    text = (root / "License.txt").read_text(encoding="utf-8")
-    # Pin the original CC BY-NC 4.0 text in this project, independent of our notice
-    # and checkout line endings. https://creativecommons.org/licenses/by-nc/4.0/legalcode.txt
-    code = text[text.index("Attribution-NonCommercial 4.0 International\n\n"):]
-    assert hashlib.sha256(code.encode()).hexdigest() == "3711f963c05d0be80d53e5923308a6dee31b203da23435c9cfb7c7b6e4dd5e19"
+    official = root / "License"
+    assert (root / "License.txt").read_bytes() == official.read_bytes()
+    # Pin the complete v1.1 terms, independent of checkout line endings.
+    text = official.read_text(encoding="utf-8")
+    assert "LicenseRef-CHNAQW-OCR-NC-1.1" in text
+    assert hashlib.sha256(text.encode()).hexdigest() == "41472c4868f924022c7ec0ef261a90ba6ed4d57ac52864f19aed47b5ce9201c5"

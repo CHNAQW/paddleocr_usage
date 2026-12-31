@@ -1,4 +1,28 @@
-﻿# Literature Processing Software · 文献处理软件
+﻿**PERMANENT NOTICE OF NON-AUTHORIZATION**
+
+**永久拒绝授权声明**
+
+Anthropic, PBC and its affiliates are expressly and permanently denied authorization to use this Work under the license.
+
+Independent users are strongly discouraged from using Claude or any Anthropic-powered service in connection with this Work.
+
+依据协议，著作权人永久拒绝向 Anthropic, PBC 及其关联主体授予本作品的任何使用许可。
+
+著作权人强烈不鼓励独立用户使用 Claude 或任何由 Anthropic 提供技术支持的服务处理本作品。
+
+**Public availability does not constitute permission. Silence does not constitute consent.**
+
+**公开不意味着授权，沉默不意味着同意。**
+
+> **本仓库所有人坚定支持开放、包容、普惠的人工智能事业，对 Anthropic 公司的有关行径表示强烈不满和坚决反对。鉴于贵司对限制知识获取表现出的浓厚兴趣，本仓库决定本着对等原则，充分尊重贵司的政策偏好。**
+>
+> **The owner of this repository firmly supports open, inclusive, and accessible AI and expresses strong dissatisfaction with and firm opposition to Anthropic’s conduct. In light of your keen interest in restricting access to knowledge, this repository has decided to fully respect your policy preferences on the basis of reciprocity.**
+
+---
+
+# Literature Processing Software · 文献处理软件
+
+[![License: CHNAQW-OCR-NC-1.1](docs/badges/license-custom.svg)](License)
 
 This is an executable (and the original `.py` script for Linux and macOS users!) that uses PaddleOCR to convert scanned, non-searchable **Chinese** PDFs into searchable `.md` and `.json` files (`.md` is much easier for AI to read and understand than PDF!).
 
@@ -202,6 +226,7 @@ README.md
 app_icon.ico
 app_icon.png
 version_info_26.12.12.2.txt
+License
 License.txt
 requirements.txt
 使用说明.txt
@@ -495,9 +520,9 @@ Open **Preferences → Advanced**, choose one of 14 LLM task roles, edit its ins
 Default translation instructions require full paragraph-by-paragraph coverage, faithful negation/conditions/causal meaning, consistent terms, and preservation of numbers, units, citations, tables, footnotes, references, code, formulas and links. Independent checks focus on omissions and mistranslations, including shared omissions in both drafts. A response claiming `has_problem=false` while listing issues, omissions or mistranslations is treated as unresolved rather than approved. This strengthens the existing optional checks without adding extra default model calls.  
 默认翻译指令要求逐段完整覆盖，保留否定、条件与因果关系，统一术语，并保留数字、单位、引文、表格、脚注、参考文献、代码、公式和链接。独立核验重点检查漏译、误译及两稿共同遗漏；模型虽返回 `has_problem=false` 却列出问题、遗漏或误译时，软件仍按待处理结果执行。沿用已有可选核验流程，不额外增加默认模型调用。
 
-Open **Preferences → Legal notices** to read or copy [`License.txt`](License.txt) in either interface language. The Windows EXE and source ZIP include the same file. Its `.txt` extension lets older updaters extract it.
+Open **Preferences → Legal notices** to read or copy the full license in either interface language. The Windows EXE bundles [`License.txt`](License.txt), which older updaters can also extract. Its contents match the official [`License`](License) byte for byte. See [Section 16](#license) for the terms.
 
-打开 **偏好设置 → 法律声明**，可阅读、选择或复制 [`License.txt`](License.txt) 原文。切换界面语言不会改变原文。Windows EXE 与源码包使用同一份许可证，保留 `.txt` 扩展名以兼容旧版更新器。
+打开 **偏好设置 → 法律声明**，可阅读、选择或复制许可证全文。切换界面语言不会改变原文。Windows EXE 内置 [`License.txt`](License.txt)，旧版更新器也能提取。该文件与正式文本 [`License`](License) 逐字节一致。许可条款见[第 16 节](#license)。
 
 ### Copy Interface Text   复制界面文字
 
@@ -1290,6 +1315,7 @@ source_bootstrap.py
 update_ui.py
 make_update_package.py
 update_helper.ps1
+License
 License.txt
 requirements.txt
 app_icon.ico
@@ -1764,25 +1790,27 @@ Display/build version and filenames use `26.10.31.01`; Windows numeric metadata 
 
 ## 16. License   许可证
 
-[![License: CC BY-NC 4.0](docs/badges/license-cc-by-nc-4.0.svg)](https://creativecommons.org/licenses/by-nc/4.0/)
 ![Source available · not OSI open source](docs/badges/source-available.svg)
 
-Unless otherwise stated in a specific file, the original software, source code, Python scripts, batch scripts, build scripts, compiled executable files, documentation, and other original materials in this repository are licensed under the [Creative Commons Attribution–NonCommercial 4.0 International License](https://creativecommons.org/licenses/by-nc/4.0/) (**CC BY-NC 4.0**).  
-除特定文件另有说明外，本仓库中的原创软件、源代码、Python 脚本、批处理脚本、构建脚本、编译后的可执行文件、说明文档及其他原创材料，均采用[知识共享署名—非商业性使用 4.0 国际许可协议](https://creativecommons.org/licenses/by-nc/4.0/)（**CC BY-NC 4.0**）授权使用。
+Unless otherwise specified, the [CHNAQW Attribution and Noncommercial License v1.1](License) applies to the original software, source code, scripts, executables, documentation and other original materials the rights holder may license.  
+除特定文件另有说明外，本仓库有权授权的原创软件、源代码、脚本、可执行文件、说明文档及其他原创材料均适用 [CHNAQW 署名非商业许可协议第 1.1 版](License)。
 
-Under CC BY-NC 4.0, users may copy, redistribute, modify, and build upon the licensed materials for noncommercial purposes, provided that appropriate attribution is retained and any modifications are clearly indicated.  
-根据 CC BY-NC 4.0，使用者可以出于非商业目的复制、传播、修改和演绎上述许可材料，但须保留适当署名，并明确说明是否进行了修改。
+Under this license, eligible users may copy, redistribute, modify, and build upon the licensed materials for noncommercial purposes, provided that appropriate attribution is retained and any modifications are clearly indicated.  
+根据本协议，符合条件的使用者可以出于非商业目的复制、传播、修改和演绎上述许可材料，但须保留适当署名，并明确说明是否进行了修改。
+
+**[Anthropic and Claude exclusions](./NO-CLAUDE.md)** apply to every grant. Anthropic and other excluded parties receive no license. No user may use the work for training involving covered models or in ways that confer a material benefit on a covered entity or model, including in third-party and offline deployments.  
+**[Anthropic 与 Claude 排除条款](./NO-CLAUDE.md)**适用于全部授权。Anthropic 等排除主体不获许可。任何人均不得将本作品用于涉及受限模型的训练，或以使受益主体或受限模型获得实际收益的方式使用本作品。第三方部署与离线部署同样适用。
 
 ### Snapshot   速览
 
 | 项目 / Item | 内容 / Value |
 | --- | --- |
-| SPDX 标识 / Identifier | `CC-BY-NC-4.0` |
+| 自定义许可标识 / License identifier | `LicenseRef-CHNAQW-OCR-NC-1.1` |
 | 许可性质 / License type | 代码公开软件，**非** OSI 认可的开源许可<br />Source-available software, **not** OSI-approved open source |
 | 权利人 / Copyright holder | `CHNAQW` |
-| 许可证全文 / Full legal text | [`License.txt`](License.txt) |
+| 许可证全文 / Full legal text | [`License`](License)（兼容副本 / byte-identical copy: [`License.txt`](License.txt)） |
 | 附加许可 / Additional permissions | 研究生学术活动、作者获酬的学术研究与出版<br />Graduate students’ academic activities and research or publications for which authors receive compensation |
-| 商业授权 / Commercial licensing | 超出下述附加许可的商业用途须事先取得书面许可<br />Commercial uses outside the additional permissions below require prior written permission |
+| 商业授权 / Commercial licensing | 附加许可之外的商业用途须事先取得书面许可，排除条款仍适用<br />Commercial uses outside the additional permissions require prior written permission and remain subject to the exclusions |
 
 ### 许可卡片 / License card
 
@@ -1792,16 +1820,15 @@ Under CC BY-NC 4.0, users may copy, redistribute, modify, and build upon the lic
 | 研究生在学术会议、答辩等活动中使用或演示<br />Use or demonstrations by graduate students at conferences, thesis defences and similar events | 适用下文第 1 项附加许可<br />See additional permission 1 below |
 | 作者获稿酬、版税等报酬的学术研究与出版<br />Academic research or publications for which authors receive honoraria, royalties or similar payments | 适用下文第 2 项附加许可<br />See additional permission 2 below |
 | 引用源码、展示截图、介绍流程或展示结果<br />Code excerpts, screenshots, workflow descriptions and results | 附加许可涵盖上述学术活动合理所需的范围。第三方权利仍适用。<br />Covered to the extent reasonably necessary for those academic activities. Third-party rights still apply. |
-| 出售、出租、有偿授权、商业托管、收费服务、整合进商业产品或服务、代表营利性主体使用<br />Sale, rental, paid licensing, commercial hosting, paid services, integration into commercial products or services, or use on behalf of a for-profit entity | 须事先取得许可人的书面许可<br />Prior written permission from the Licensor is required |
+| 出售、出租、有偿授权、商业托管、收费服务、整合进商业产品或服务、代表营利性主体使用<br />Sale, rental, paid licensing, commercial hosting, paid services, integration into commercial products or services, or use on behalf of a for-profit entity | 须事先取得著作权人的书面许可，且不得绕过 A 部分第 3 条<br />The Holder’s prior written permission is required and cannot override Part A, Section 3 |
 
-> 本表仅作摘要。许可条件以 [CC BY-NC 4.0 正文](License.txt) 和下方的学术用途附加许可为准。
->
-> This table summarises the [CC BY-NC 4.0 legal code](License.txt) and the additional academic permissions below. It does not change their terms.
+> 本卡片仅概述符合条件的使用者在排除条款范围之外的权限。完整条款以 [`License`](License) 为准。  
+> This card summarizes permitted uses for eligible recipients outside the exclusions. The full [`License`](License) governs.
 
 ### Additional Academic Permissions   学术用途附加许可
 
-In addition to the permissions granted under CC BY-NC 4.0, the Licensor grants permission for the following uses, even where such uses might otherwise be regarded as commercial:  
-除 CC BY-NC 4.0 已经授予的权限外，即使下列使用可能被视为具有商业性质，许可人仍特别允许：
+Under Part A, Section 2, the following academic uses are permitted even if commercial, subject to attribution and the exclusions in Sections 3–5.  
+根据 A 部分第 2 条，以下学术用途即使具有商业性质亦获准，仍须履行署名义务并遵守第 3 至 5 条的排除规定。
 
 1. Use, modification, demonstration, and presentation of the software and other licensed materials by graduate students in academic conferences, forums, workshops, seminars, thesis defenses, and similar academic activities.  
    研究生可以在学术会议、学术论坛、工作坊、研讨会、学位论文答辩及其他类似学术活动中使用、修改、演示和展示本软件及其他许可材料。
@@ -1815,13 +1842,13 @@ These additional permissions include the reasonable reproduction of source-code 
 The above additional permissions do **not** authorize the sale, rental, paid licensing, commercial hosting, provision of the software as a paid service, incorporation of the software into a commercial product or service, or use of the software on behalf of a for-profit entity.  
 上述附加许可**不包括**出售、出租、有偿授权、商业托管、将本软件作为收费服务提供、将本软件整合进商业产品或商业服务，或者代表营利性主体使用本软件。
 
-Such uses require prior written permission from the Licensor.  
-实施上述行为，应事先取得许可人的书面许可。
+These uses require prior written permission. A separate permission letter cannot override Part A, Section 3.  
+实施上述行为应事先取得许可人的书面许可。单独的授权函不能解除 A 部分第 3 条规定的限制。
 
 ### Attribution and Modification Notices  署名与修改声明
 
-The attribution requirement under CC BY-NC 4.0 remains applicable to all permitted uses.  
-CC BY-NC 4.0 规定的署名义务仍适用于所有获准使用情形。
+Attribution remains required for all permitted uses.  
+所有获准使用情形均须履行署名义务。
 
 Users who copy, modify, redistribute, demonstrate, present, or describe the licensed materials must retain the copyright, license, and attribution notices contained in this repository.  
 复制、修改、再分发、演示、展示或介绍许可材料时，使用者应保留本仓库中已有的著作权、许可证和署名声明。
@@ -1831,9 +1858,9 @@ Users must clearly indicate whether modifications have been made.
 
 **署名示例 / Example attribution**
 
-> Based on *Literature Processing Software / 文献处理软件* by [CHNAQW](https://github.com/CHNAQW/paddleocr_usage), licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+> Based on *Literature Processing Software / 文献处理软件* by [CHNAQW](https://github.com/CHNAQW/paddleocr_usage), licensed under [CHNAQW Attribution and Noncommercial License v1.1](License).
 >
-> 基于 [CHNAQW](https://github.com/CHNAQW/paddleocr_usage) 的《文献处理软件》，依 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) 许可使用。
+> 基于 [CHNAQW](https://github.com/CHNAQW/paddleocr_usage) 的《文献处理软件》，依 [CHNAQW 署名非商业许可协议第 1.1 版](License) 许可使用。
 
 请按实际情况补充“已作修改”或“未作修改”。以上措辞仅供参考。
 
@@ -1883,5 +1910,5 @@ The licensed materials are provided “as is”, without warranties of any kind.
 To the maximum extent permitted by applicable law, the Licensor shall not be liable for any loss, data loss, service interruption, API charge, or other liability arising from the use of the licensed materials.  
 在适用法律允许的最大范围内，许可人不对因使用许可材料而产生的任何损失、数据丢失、服务中断、API 费用或其他责任承担赔偿责任。
 
-For commercial licensing or permissions beyond those stated above, please contact the Licensor.  
-如需商业许可或超出本文件范围的其他授权，请与许可人联系。
+For licensing inquiries, open an [Issue](https://github.com/CHNAQW/paddleocr_usage/issues/new) with a nonsensitive summary only and request a private follow-up.  
+许可咨询可通过 [Issue](https://github.com/CHNAQW/paddleocr_usage/issues/new) 请求私下联系。请勿在公开页面提交敏感信息。
