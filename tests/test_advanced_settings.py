@@ -13,14 +13,14 @@ from test_literature_ui import assert_english_captions
 
 
 class LicenseResourceTests(unittest.TestCase):
-    def test_legacy_source_update_can_read_txt_license_without_changing_original(self):
-        original = Path(__file__).resolve().parents[1].joinpath("License").read_text(encoding="utf-8")
+    def test_current_license_takes_priority_over_legacy_file(self):
+        original = Path(__file__).resolve().parents[1].joinpath("License.txt").read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
+            (folder / "License").write_text("legacy license", encoding="utf-8")
+            self.assertEqual(read_license(folder), "legacy license")
             (folder / "License.txt").write_text(original, encoding="utf-8")
             self.assertEqual(read_license(folder), original)
-            (folder / "License").write_text("preferred original", encoding="utf-8")
-            self.assertEqual(read_license(folder), "preferred original")
         with tempfile.TemporaryDirectory() as directory, self.assertRaises(FileNotFoundError):
             read_license(directory)
 
@@ -108,7 +108,7 @@ class AdvancedSettingsTests(unittest.TestCase):
 
     def test_legal_text_is_selectable_and_full_copy_preserves_the_bundled_license(self):
         legal = self.shell.legal_notice
-        original = Path(__file__).resolve().parents[1].joinpath("License").read_text(encoding="utf-8")
+        original = Path(__file__).resolve().parents[1].joinpath("License.txt").read_text(encoding="utf-8")
         self.assertEqual(legal.text.get("1.0", "end-1c"), original)
         self.assertEqual(str(legal.text.cget("state")), "disabled")
         legal.text.tag_add("sel", "1.0", "1.end")

@@ -42,7 +42,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 from workspace_ui import WorkspaceLayout, configure_workspace_theme
-from literature_processing import ProcessingCancelled, review_text_sha256
+from literature_processing import ProcessingCancelled, chat_completion, review_text_sha256
 from model_budget import ModelCatalog
 from prompt_templates import resolve_prompt
 
@@ -1146,37 +1146,31 @@ def check_openai_compatible_api(
     require_requests()
     if not api_key.strip() or not model.strip():
         raise ValueError(tr('测试 LLM API 前必须填写 API Key 并选择或输入模型。'))
-    response = cancellable_call(lambda: requests.post(
+    payload = chat_completion(
         openai_compatible_url(base_url, "chat/completions"),
         headers=auth_headers(api_key, json_content=True),
-        json={
+        body={
             "model": model.strip(),
             "temperature": 0,
             "messages": [{"role": "user", "content": "只回复 OK"}],
         },
-        timeout=timeout,
-    ), stop, timeout=max(1, float(timeout)) + 20)
+        timeout=timeout, stop=stop, deadline=max(1, float(timeout)) + 20,
+        http_error=lambda response: tr('LLM API 测试失败：{arg0}', arg0=api_error_message(
+            parse_response_json(response), response.status_code)),
+    )
     try:
-        if not response.ok:
-            raise RuntimeError(
-                tr('LLM API 测试失败：{arg0}', arg0=api_error_message(parse_response_json(response), response.status_code))
-            )
-        payload = parse_response_json(response)
-        try:
-            choice = payload["choices"][0]
-            content_value = choice["message"]["content"]
-        except (KeyError, IndexError, TypeError) as exc:
-            raise RuntimeError(tr('LLM API 已响应，但缺少 choices[0].message.content。')) from exc
-        content = content_value.strip() if isinstance(content_value, str) else ""
-        if not content:
-            finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
-            suffix = f"（finish_reason={finish_reason}）" if finish_reason else ""
-            raise RuntimeError(
-                tr('LLM API 已响应，但返回内容为空{arg0}。测试请求已不再限制 max_tokens；如果仍出现此错误，请确认所选模型支持 chat/completions 文本输出，而不是仅支持推理、嵌入或图像输出的模型。', arg0=suffix)
-            )
-        return content
-    finally:
-        _close_response(response)
+        choice = payload["choices"][0]
+        content_value = choice["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise RuntimeError(tr('LLM API 已响应，但缺少 choices[0].message.content。')) from exc
+    content = content_value.strip() if isinstance(content_value, str) else ""
+    if not content:
+        finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
+        suffix = f"（finish_reason={finish_reason}）" if finish_reason else ""
+        raise RuntimeError(
+            tr('LLM API 已响应，但返回内容为空{arg0}。测试请求已不再限制 max_tokens；如果仍出现此错误，请确认所选模型支持 chat/completions 文本输出，而不是仅支持推理、嵌入或图像输出的模型。', arg0=suffix)
+        )
+    return content
 
 
 def _parse_llm_json(content: str) -> dict[str, Any]:
@@ -1210,36 +1204,29 @@ def review_markdown_with_llm(
     reviews: list[dict[str, Any]] = []
     instruction = resolve_prompt("ocr_review", prompts)
 
-    # Keep response parsing and cleanup inside the cancellable transport worker.
-    def request(content):
-        response = requests.post(
+    for index, chunk in enumerate(chunks, start=1):
+        content = json.dumps({"filename": filename, "chunk_index": index,
+                              "chunk_count": len(chunks), "markdown": chunk}, ensure_ascii=False)
+        payload = chat_completion(
             openai_compatible_url(base_url, "chat/completions"),
             headers=auth_headers(api_key, json_content=True),
-            json={
+            body={
                 "model": model,
                 "temperature": 0,
                 "response_format": {"type": "json_object"},
                 "messages": [{"role": "system", "content": instruction},
                              {"role": "user", "content": content}],
             },
-            timeout=timeout,
+            timeout=timeout, stop=stop_checker, deadline=max(1, float(timeout)) + 20, cancelled=StopRequested,
+            http_error=lambda response: tr('LLM 核验失败：{arg0}', arg0=api_error_message(
+                parse_response_json(response), response.status_code)),
         )
         try:
-            if not response.ok:
-                raise RuntimeError(tr('LLM 核验失败：{arg0}', arg0=api_error_message(parse_response_json(response), response.status_code)))
-            payload = parse_response_json(response)
-            try:
-                return str(payload["choices"][0]["message"]["content"])
-            except (KeyError, IndexError, TypeError) as exc:
-                raise RuntimeError(tr('LLM chat/completions 响应缺少 choices[0].message.content。')) from exc
-        finally:
-            _close_response(response)
-
-    for index, chunk in enumerate(chunks, start=1):
-        content = json.dumps({"filename": filename, "chunk_index": index,
-                              "chunk_count": len(chunks), "markdown": chunk}, ensure_ascii=False)
-        reply = cancellable_call(lambda: request(content), stop_checker,
-                                 timeout=max(1, float(timeout)) + 20, cancelled=StopRequested)
+            reply = str(payload["choices"][0]["message"]["content"])
+        except (KeyError, IndexError, TypeError) as exc:
+            raise RuntimeError(tr('LLM chat/completions 响应缺少 choices[0].message.content。')) from exc
+        if stop_checker():
+            raise StopRequested(tr('用户请求停止。'))
         if response_callback is not None:
             response_callback(index, len(chunks), reply)
         review = _parse_llm_json(reply)
@@ -2777,7 +2764,7 @@ class PaddleOCRBatchGUI:
             return
         if converting and not messagebox.askyesno(
             tr('确认停止转换'),
-            tr('确定要停止当前批量转换吗？程序会结束 LLM 等待并停止后续处理。已提交的 PaddleOCR 任务可凭保存的 jobId 继续查询。'),
+            tr('确定要停止当前批量转换吗？程序会断开当前 LLM 连接，停止后续处理。服务商仍可能计费。已提交的 PaddleOCR 任务可凭保存的 jobId 继续查询。'),
             parent=self.root,
             icon="warning",
         ):
@@ -2785,7 +2772,7 @@ class PaddleOCRBatchGUI:
             return
 
         self.stop_requested = True
-        message = tr('已请求停止；正在结束等待，不再处理后续文件。')
+        message = tr('已请求停止。程序将断开正在进行的 LLM 请求，跳过后续文件。')
         self.log(message)
         self.status_var.set(message)
         self.manual_query_btn.configure(state="disabled")

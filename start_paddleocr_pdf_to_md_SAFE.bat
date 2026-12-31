@@ -31,7 +31,7 @@ if not exist "%SCRIPT%" (
     exit /b 1
 )
 
-for %%F in (paddleocr_pdf_to_md_gui.py literature_processing.py literature_ui.py workspace_ui.py ui_i18n.py ui_translations.py prompt_templates.py advanced_settings.py task_runtime.py responsive_ui.py github_ui.py model_budget.py app_launcher.py app_updater.py update_cleanup.py source_bootstrap.py update_ui.py make_update_package.py update_helper.ps1 License License.txt) do (
+for %%F in (paddleocr_pdf_to_md_gui.py literature_processing.py literature_ui.py workspace_ui.py ui_i18n.py ui_translations.py prompt_templates.py advanced_settings.py task_runtime.py responsive_ui.py github_ui.py model_budget.py app_launcher.py app_updater.py update_cleanup.py source_bootstrap.py update_ui.py make_update_package.py update_helper.ps1 License.txt) do (
     if not exist "%ROOT%%%F" (
         echo [错误] 缺少文献处理模块：%%F，请完整解压源码。
         pause

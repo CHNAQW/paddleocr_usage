@@ -26,11 +26,11 @@ Independent users are strongly discouraged from using Claude or any Anthropic-po
 
 This is an executable (and the original `.py` script for Linux and macOS users!) that uses PaddleOCR to convert scanned, non-searchable **Chinese** PDFs into searchable `.md` and `.json` files (`.md` is much easier for AI to read and understand than PDF!).
 
-For more information, please read the README. Terms And Condition please read below.
+For terms of use, see [section 16](#license).
 
 这是一个可执行程序（还附带了供 Linux 和 macOS 用户使用的原始 `.py` 脚本！），通过 PaddleOCR 将扫描版、不可检索的**中文** PDF 转换为可检索的 `.md` 和 `.json` 文件（对 AI 来说，`.md` 可比 PDF 好读、好理解多了！）。
 
-更多信息请参阅 README，使用条件请见下方条款。
+使用条件请参阅[第 16 节](#license)。
 
 
 **Version: 26.12.12.2**
@@ -196,9 +196,9 @@ pypdf
 The package normally contains the following current-version files.  
 安装包通常包含以下当前版本文件。
 
-Keep the 18 Python modules listed below in the same folder, along with `update_helper.ps1`.
+Keep the 18 Python modules listed below in the same folder as `update_helper.ps1` and `License.txt`.
 
-将下方列出的 18 个 Python 模块与 `update_helper.ps1` 放在同一文件夹中。
+将下方列出的 18 个 Python 模块与 `update_helper.ps1`、`License.txt` 放在同一文件夹中。
 
 ```text
 paddleocr_pdf_to_md_gui.py
@@ -479,9 +479,13 @@ The log divider has a height limit: dragging it upward keeps a scrollable docume
 PDF/Markdown discovery, formatting scans, word-count checks and update-helper startup run in background workers. The UI processes bounded event batches, inserts large GitHub lists incrementally and updates uploaded rows individually. One malformed background event no longer stops future queue processing. Native Windows icon messages have a timeout. Closing the app cancels pending decision waits.  
 PDF／Markdown 扫描、整理扫描、字数检查和更新助手启动放到后台执行。界面分批处理队列，GitHub 大列表逐批插入，上传后只更新对应行；单条异常事件不会停止后续队列处理。Windows 原生图标消息设置超时，关闭程序会取消正在等待的人工裁决。
 
-Use **Stop** from either the OCR or the translation page to end the local wait during OCR polling, LLM review, or translation. The app keeps saved files, discards model responses that arrive after cancellation, and ends the batch. The underlying request may finish later within its own timeout. The app limits outstanding calls. A previously submitted OCR job can be queried again using its saved job ID.
+Use **Stop** on either the OCR or translation page, or in **Format MD** for formatting jobs. The app disconnects the active model request even if the first token has yet to arrive. It discards incomplete text, skips retries and remaining chunks, and keeps saved files. Stopping OCR polling leaves the submitted PaddleOCR job available through its saved job ID.
 
-在 OCR 或翻译页点击 **停止**，可结束 OCR 查询、LLM 核验或翻译的本地等待。程序会保留已保存的文件，丢弃迟到的模型结果，并结束当前批次。底层请求可能在自身超时范围内稍后结束，程序会限制未结束请求的数量。已提交的 OCR 任务可凭保存的 jobId 继续查询。
+在 OCR 或翻译页点击 **停止**，整理文档时则在 **MD 整理** 窗口点击 **停止**。即使模型还没返回第一个字，程序也会主动断开当前连接，丢弃未完成的回复，跳过重试和后续分段，并保留已保存的文件。停止 OCR 查询后，已提交的 PaddleOCR 任务仍可凭保存的 jobId 继续查询。
+
+**DeepSeek and billing** · The app requests streaming responses from `api.deepseek.com`. Other compatible endpoints keep their usual JSON request format. Disconnecting can reduce output costs if the provider stops generation on disconnect. Proxies may keep the upstream request open. The app cannot confirm when the provider stops generating or charging. Input and tokens already generated may still be billed.
+
+**DeepSeek 与费用** · 使用 `api.deepseek.com` 时，程序会请求流式回复。其他兼容接口沿用原有的 JSON 请求格式。如果服务商收到断连信号后停止生成，就能减少后续输出费用。中转平台可能继续保持上游连接。程序无法确认服务端何时停算或停止计费，已处理的输入和已生成的内容仍可能收费。
 
 The log view retains up to about 2,000 lines and 250,000 characters. In-memory history retains up to 1,000 messages with a size limit; a long entry is shortened on screen while its retained full text remains available through Copy log. Old history is discarded to prevent growing memory and rendering costs. Document reports retain their own review records.  
 日志界面保留约 2,000 行、250,000 字符；内存历史最多 1,000 条并限制总大小。超长单条在界面截短，仍可通过复制日志读取保留的完整消息；过旧历史会移除，避免内存和绘制成本持续增长。文献报告另行保留核验记录。
@@ -516,8 +520,9 @@ Open **Preferences → Advanced**, choose one of 14 LLM task roles, edit its ins
 Default translation instructions require full paragraph-by-paragraph coverage, faithful negation/conditions/causal meaning, consistent terms, and preservation of numbers, units, citations, tables, footnotes, references, code, formulas and links. Independent checks focus on omissions and mistranslations, including shared omissions in both drafts. A response claiming `has_problem=false` while listing issues, omissions or mistranslations is treated as unresolved rather than approved. This strengthens the existing optional checks without adding extra default model calls.  
 默认翻译指令要求逐段完整覆盖，保留否定、条件与因果关系，统一术语，并保留数字、单位、引文、表格、脚注、参考文献、代码、公式和链接。独立核验重点检查漏译、误译及两稿共同遗漏；模型虽返回 `has_problem=false` 却列出问题、遗漏或误译时，软件仍按待处理结果执行。沿用已有可选核验流程，不额外增加默认模型调用。
 
-Open **Preferences → Legal notices** to read and copy the bundled `License` verbatim. Its text is preserved in both interface languages. The Windows EXE bundles the license; source updates also carry an identical `License.txt` compatibility copy so older update-enabled EXEs can display it after upgrading. See [Section 16](#license) for the current terms.  
-打开 **偏好设置 → 法律声明**，可阅读、选择并复制随附 `License` 原文，中英文界面均保留原始条款。Windows EXE 内含许可证；源码包另带逐字节相同的 `License.txt` 兼容副本，使旧版更新器升级后也能显示。现行条款见[第 16 节](#license)。
+Open **Preferences → Legal notices** to read or copy the full license in either interface language. The Windows EXE bundles [`License.txt`](License.txt), which older updaters can also extract. Its contents match the official [`License`](License) byte for byte. See [Section 16](#license) for the terms.
+
+打开 **偏好设置 → 法律声明**，可阅读、选择或复制许可证全文。切换界面语言不会改变原文。Windows EXE 内置 [`License.txt`](License.txt)，旧版更新器也能提取。该文件与正式文本 [`License`](License) 逐字节一致。许可条款见[第 16 节](#license)。
 
 ### Copy Interface Text   复制界面文字
 
@@ -1003,8 +1008,9 @@ Enable **Text proofreading** independently or after secondary review, and config
 In manual mode, unresolved translation or formatting findings show a dialog with the concrete problem, source, available drafts and full report. Choose **Keep first draft**, **Discard and retry previous step**, or **Keep second draft**. The second-draft action and tab appear only when a second translation actually exists; Markdown formatting never generates a second candidate. If generation failed before any draft exists, choose **Skip this file** or retry.  
 未启用强制全自动时，翻译或整理仍有未解决的问题会弹窗显示具体原因、原文、已有稿件及完整报告，可选 **保留第一稿／删除并重试上一步／保留第二稿**。只有确有第二份译文时才显示第二稿按钮与标签；Markdown 整理不会生成第二候选稿。生成阶段失败、尚无稿件时，提供 **跳过此文件** 或重试。
 
-Retry discards the current in-memory generated drafts and reruns only the current chunk or failed file. Original Markdown/PDF files and already completed chunks/files are retained; retries require an explicit click. Kept drafts with unresolved findings remain `needs_review` and cannot auto-upload. Closing the dialog also leaves an existing draft pending. Stopping ends the LLM wait promptly and cancels the remaining work; the remote request may still finish.  
-重试会丢弃本次尚未落盘的生成稿，仅重做当前分段或失败文件；不删除原 Markdown／PDF，也不重做已完成的分段或文件，只有用户明确点击才重试。保留仍有疑点的稿件会继续标记 `needs_review`，不会自动上传；关闭问题窗口也会让已有稿件保持待处理。停止会尽快结束 LLM 等待并取消后续处理；远端请求仍可能完成。
+Retry discards the current in-memory generated drafts and reruns only the current chunk or failed file. Original Markdown/PDF files and already completed chunks/files are retained; retries require an explicit click. Kept drafts with unresolved findings remain `needs_review` and cannot auto-upload. Closing the dialog also leaves an existing draft pending. Stopping disconnects the active model request and cancels the remaining work.
+
+重试会丢弃本次尚未落盘的生成稿，仅重做当前分段或失败文件；不删除原 Markdown／PDF，也不重做已完成的分段或文件，只有用户明确点击才重试。保留仍有疑点的稿件会继续标记 `needs_review`，不会自动上传；关闭问题窗口也会让已有稿件保持待处理。停止时程序会断开当前 LLM 连接，并取消后续处理。
 
 With model arbitration enabled, the decision model still runs first. The dialog appears only if a problem remains unresolved or a later check fails; successful model arbitration does not ask for a manual choice.  
 已选择大模型裁决时，仍先运行裁决模型；只有疑点仍未解决或后续检查失败时，才弹窗让用户选择。模型已明确裁决通过时不会再要求人工选择。
@@ -1042,8 +1048,9 @@ Original files are retained and existing translations are not overwritten. Each 
 | `target_language` | Already in the target language; skipped 已是目标语言，跳过 |
 | `existing` | Translation already exists; skipped 已有译文，跳过 |
 
-These statuses record the current model checks or user decision, not a guarantee of correctness. To retry a pending document, first preserve and move the existing translation and report so the overwrite protection does not skip it. **Stop** in the translation entry ends the LLM wait promptly; files already completed remain available. A GitHub write already in progress finishes its response before cancellation.  
-这些状态记录本次模型检查或用户裁决，不保证内容绝对正确。重新处理待处理文献前，请先另存并移走已有译文和报告，以免覆盖保护将其跳过。点击翻译入口的 **停止** 会尽快结束 LLM 等待，已经完成的文件会保留；已开始的 GitHub 写入会等到响应返回后停止。
+These statuses record the current model checks or user decision, not a guarantee of correctness. To retry a pending document, first preserve and move the existing translation and report so the overwrite protection does not skip it. **Stop** disconnects the active model request and keeps completed files. A GitHub write already in progress finishes its response before cancellation.
+
+这些状态记录本次模型检查或用户裁决，不保证内容绝对正确。重新处理待处理文献前，请先另存并移走已有译文和报告，以免覆盖保护将其跳过。点击翻译入口的 **停止** 会断开当前 LLM 连接，保留已完成的文件。已开始的 GitHub 写入会等到响应返回后停止。
 
 ### Format Markdown for Human Reading   Markdown 排版整理
 
@@ -1576,8 +1583,9 @@ The application requires internet access.
 Server-side availability, queue capacity, and model access are controlled by PaddleOCR.  
 服务可用性、队列容量和模型权限由 PaddleOCR 服务端控制。
 
-A server task already submitted cannot be cancelled from this application.  
-已经提交的服务器任务无法通过本程序撤销。
+Stopping in the app leaves submitted PaddleOCR jobs running on the server.
+
+停止本地任务后，已提交的 PaddleOCR 任务仍可在服务器上继续运行。
 
 Automatic splitting is page-based.  
 自动拆分以页面为基本单位。
@@ -1648,9 +1656,9 @@ Prompt tests cover saved overrides, runtime snapshots, request budgets and contr
 
 ## 15. Version 26.12.12.2 Changes   26.12.12.2 更新说明
 
-The OCR and translation pages share **Stop**. Cancelling during an LLM review or translation ends the local wait, keeps files already saved, and stops processing the rest of the batch. The app discards model responses that arrive after cancellation.
+The OCR and translation pages share **Stop**. During review or translation, it disconnects the active LLM request and skips the rest of the batch. DeepSeek's official API uses streaming. The provider determines when billing stops.
 
-PDF OCR 与外文翻译页共用 **停止**。在 LLM 核验或翻译阶段停止时，程序结束本地等待，保留已保存的文件，并停止处理后续文件。取消后迟到的模型结果会被丢弃。
+PDF OCR 与外文翻译页共用 **停止**。在核验或翻译阶段停止时，程序会断开当前 LLM 请求，保留已保存的文件，并跳过后续文件。DeepSeek 官方接口启用流式回复，实际停止计费的时间由服务商决定。
 
 The app checks for a newer official GitHub Release at startup by default. The confirmation dialog shows both versions, GitHub release notes, and the release page. Choose **Yes** to download and verify the update, then choose **Install and restart** in the Windows EXE. Choose **No** or close the dialog to decide later.
 
@@ -1801,18 +1809,18 @@ Under this license, eligible users may copy, redistribute, modify, and build upo
 | 许可性质 / License type | 代码公开软件，**非** OSI 认可的开源许可<br />Source-available software, **not** OSI-approved open source |
 | 权利人 / Copyright holder | `CHNAQW` |
 | 许可证全文 / Full legal text | [`License`](License)（兼容副本 / byte-identical copy: [`License.txt`](License.txt)） |
-| 附加许可 / Additional permissions | 学术会议、论坛、工作坊、学位答辩、获酬学术出版 —— 见下文<br />Academic conferences, forums, workshops, thesis defences, paid academic publishing — see below |
-| 商业授权 / Commercial licensing | 须事先取得书面许可，排除条款仍适用<br />Prior written permission required, subject to the exclusions |
+| 附加许可 / Additional permissions | 研究生学术活动、作者获酬的学术研究与出版<br />Graduate students’ academic activities and research or publications for which authors receive compensation |
+| 商业授权 / Commercial licensing | 附加许可之外的商业用途须事先取得书面许可，排除条款仍适用<br />Commercial uses outside the additional permissions require prior written permission and remain subject to the exclusions |
 
 ### 许可卡片 / License card
 
-| ✅ 允许 / Permissions | ⚠️ 限制 / Limitations | ⓘ 条件 / Conditions |
-| --- | --- | --- |
-| 非商业使用<br />Noncommercial use | 商业使用需事先书面许可<br />Commercial use needs written permission | 保留许可证与版权声明<br />Keep the license and copyright notice |
-| 修改与再分发<br />Modify and redistribute | 收费托管、出售、有偿授权<br />Paid hosting, sale, paid licensing | 说明是否修改<br />Indicate whether changes were made |
-| 学术会议、答辩演示<br />Academic conferences and defence demos | 整合进商业产品或服务<br />Bundling into a commercial product or service | 学术附加许可<br />Additional academic permissions |
-| 获稿酬的学术出版<br />Publishing that earns honoraria | 代表营利性主体使用<br />Use on behalf of a for-profit entity | 不提供担保，责任受限<br />No warranty; liability limited |
-| 引用源码片段、界面截图与结果<br />Source excerpts, screenshots and results | — | 第三方组件仍适用其自身许可<br />Third-party components keep their own terms |
+| 使用情形 / Use | 适用条件 / Conditions |
+| --- | --- |
+| 非商业使用、修改与再分发<br />Noncommercial use, modification and redistribution | 保留著作权、许可证及署名声明，说明是否修改<br />Retain copyright, license and attribution notices and indicate whether you made changes |
+| 研究生在学术会议、答辩等活动中使用或演示<br />Use or demonstrations by graduate students at conferences, thesis defences and similar events | 适用下文第 1 项附加许可<br />See additional permission 1 below |
+| 作者获稿酬、版税等报酬的学术研究与出版<br />Academic research or publications for which authors receive honoraria, royalties or similar payments | 适用下文第 2 项附加许可<br />See additional permission 2 below |
+| 引用源码、展示截图、介绍流程或展示结果<br />Code excerpts, screenshots, workflow descriptions and results | 附加许可涵盖上述学术活动合理所需的范围。第三方权利仍适用。<br />Covered to the extent reasonably necessary for those academic activities. Third-party rights still apply. |
+| 出售、出租、有偿授权、商业托管、收费服务、整合进商业产品或服务、代表营利性主体使用<br />Sale, rental, paid licensing, commercial hosting, paid services, integration into commercial products or services, or use on behalf of a for-profit entity | 须事先取得著作权人的书面许可，且不得绕过 A 部分第 3 条<br />The Holder’s prior written permission is required and cannot override Part A, Section 3 |
 
 > 本卡片仅概述符合条件的使用者在排除条款范围之外的权限。完整条款以 [`License`](License) 为准。  
 > This card summarizes permitted uses for eligible recipients outside the exclusions. The full [`License`](License) governs.
@@ -1848,10 +1856,15 @@ Users who copy, modify, redistribute, demonstrate, present, or describe the lice
 Users must clearly indicate whether modifications have been made.  
 使用者还应明确说明是否对许可材料进行了修改。
 
-**建议署名格式 / Suggested attribution** —— 便于合规的推荐写法，非强制措辞 / a recommended form for compliance, not a mandatory wording:
+**署名示例 / Example attribution**
 
-> Based on *Literature Processing Software / 文献处理软件* by CHNAQW, licensed under the [CHNAQW Attribution and Noncommercial License v1.1](License). Changes were made.  
-> 基于 CHNAQW 的《文献处理软件》，依 [CHNAQW 署名非商业许可协议第 1.1 版](License)使用，并已作修改。
+> Based on *Literature Processing Software / 文献处理软件* by [CHNAQW](https://github.com/CHNAQW/paddleocr_usage), licensed under [CHNAQW Attribution and Noncommercial License v1.1](License).
+>
+> 基于 [CHNAQW](https://github.com/CHNAQW/paddleocr_usage) 的《文献处理软件》，依 [CHNAQW 署名非商业许可协议第 1.1 版](License) 许可使用。
+
+请按实际情况补充“已作修改”或“未作修改”。以上措辞仅供参考。
+
+Add “Changes were made” or “No changes were made” as appropriate. The wording is illustrative.
 
 ### Software Distribution Notice  软件分发说明
 

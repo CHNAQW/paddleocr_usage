@@ -1,5 +1,6 @@
 from pathlib import Path
 import ast
+import hashlib
 import re
 
 
@@ -60,7 +61,7 @@ def test_source_launchers_check_all_required_workspace_modules():
     """A partial source download should fail clearly before opening the application."""
     for name in ("start_paddleocr_pdf_to_md_SAFE.bat", "build_paddleocr_pdf_to_md_EXE.bat"):
         script = BUILD_SCRIPT.with_name(name).read_text(encoding="utf-8")
-        assert "(paddleocr_pdf_to_md_gui.py literature_processing.py literature_ui.py workspace_ui.py ui_i18n.py ui_translations.py prompt_templates.py advanced_settings.py task_runtime.py responsive_ui.py github_ui.py model_budget.py app_launcher.py app_updater.py update_cleanup.py source_bootstrap.py update_ui.py make_update_package.py update_helper.ps1 License License.txt)" in script
+        assert "(paddleocr_pdf_to_md_gui.py literature_processing.py literature_ui.py workspace_ui.py ui_i18n.py ui_translations.py prompt_templates.py advanced_settings.py task_runtime.py responsive_ui.py github_ui.py model_budget.py app_launcher.py app_updater.py update_cleanup.py source_bootstrap.py update_ui.py make_update_package.py update_helper.ps1 License.txt)" in script
 
 
 def test_frozen_launcher_and_update_resources_are_bundled():
@@ -71,12 +72,16 @@ def test_frozen_launcher_and_update_resources_are_bundled():
     assert 'SCRIPT=%ROOT%app_launcher.py' in script
     assert '--include-data-files="%ROOT%requirements.txt=requirements.txt"' in script
     assert '--include-data-files="%ROOT%update_helper.ps1=update_helper.ps1"' in script
-    assert '--include-data-files="%ROOT%License=License"' in script
+    assert '--include-data-files="%ROOT%License.txt=License.txt"' in script
     assert '"%ROOT%make_update_package.py" "%EXE_PATH%"' in script
 
 
-def test_license_compatibility_copy_matches_the_canonical_license():
-    # Pre-.03 source importers only extract recognized extensions. Keep a
-    # verbatim .txt copy so the legal page also works after an older EXE updates.
+def test_bundled_license_matches_official_project_license():
+    # License is the published URL. Older source importers require the .txt copy.
     root = BUILD_SCRIPT.parent
-    assert root.joinpath("License.txt").read_bytes() == root.joinpath("License").read_bytes()
+    official = root / "License"
+    assert (root / "License.txt").read_bytes() == official.read_bytes()
+    # Pin the complete v1.1 terms, independent of checkout line endings.
+    text = official.read_text(encoding="utf-8")
+    assert "LicenseRef-CHNAQW-OCR-NC-1.1" in text
+    assert hashlib.sha256(text.encode()).hexdigest() == "41472c4868f924022c7ec0ef261a90ba6ed4d57ac52864f19aed47b5ce9201c5"

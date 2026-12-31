@@ -11,7 +11,7 @@ from typing import Callable
 from urllib.parse import quote, urlparse
 
 from ui_translations import tr
-from task_runtime import cancellable_call
+from task_runtime import TaskCancelled, cancellable_call, cancellable_chat
 from prompt_templates import resolve_prompt, snapshot as prompt_snapshot
 from model_budget import (BudgetExceeded, ResponseTooLong, budget_chunks, check_request,
                           effective_limits, input_budget, messages, request_size, prepare_request)
@@ -81,6 +81,72 @@ def _close_response(response):
         pass  # Cleanup must not replace a completed translation/upload or its original error.
 
 
+def _streamed_completion(response):
+    """Read DeepSeek's SSE events without including reasoning in the document."""
+    parts = []
+    finish = None
+    invalid = tr("大模型流式响应中断或格式无效，已丢弃不完整的结果。")
+    for line in response.iter_lines():
+        if not line or line.startswith(b":"):  # keep-alive
+            continue
+        if not line.startswith(b"data:"):
+            raise RuntimeError(invalid)
+        data = line[5:].strip()
+        if data == b"[DONE]":
+            if finish == "stop":
+                return {"choices": [{"message": {"content": "".join(parts)}, "finish_reason": finish}]}
+            if finish == "length":
+                raise ResponseTooLong(tr("大模型输出被截断或过滤，请减小分段长度或更换模型。"))
+            if finish == "content_filter":
+                raise RuntimeError(tr("大模型输出被截断或过滤，请减小分段长度或更换模型。"))
+            raise RuntimeError(invalid)
+        try:
+            event = json.loads(data)
+            choices = event["choices"]
+            if choices == [] and "usage" in event:
+                continue
+            choice = choices[0]
+            if finish is not None or choice.get("index", 0) != 0:
+                raise RuntimeError(invalid)
+            content = choice["delta"].get("content")
+            if content is not None:
+                if not isinstance(content, str):
+                    raise RuntimeError(invalid)
+                parts.append(content)
+            finish = choice.get("finish_reason")
+        except (AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:
+            raise RuntimeError(invalid) from exc
+    raise RuntimeError(invalid)  # EOF alone cannot confirm a complete answer.
+
+
+def chat_completion(url, headers, body, timeout, stop, *, deadline=900, cancelled=TaskCancelled, http_error=None):
+    """Send one chat request. Never replay a failed stream as a second paid request."""
+    streaming = urlparse(url).hostname == "api.deepseek.com"
+    if streaming:
+        body = {**body, "stream": True}
+
+    def request(session):
+        response = session.post(url, headers=headers, json=body, timeout=timeout, stream=streaming)
+        try:
+            if not response.ok:
+                if http_error:
+                    raise RuntimeError(http_error(response))
+                # Avoid reflecting server bodies containing credentials or document contents.
+                raise RuntimeError(tr('大模型请求失败：HTTP {arg0}。请检查接口、模型、额度和网络。', arg0=response.status_code))
+            if streaming:
+                media_type = response.headers.get("Content-Type", "").partition(";")[0]
+                if media_type.strip().lower() == "text/event-stream":
+                    return _streamed_completion(response)
+            try:
+                return response.json()
+            except ValueError:
+                return {}  # The caller reports the missing completion in context.
+        finally:
+            _close_response(response)
+
+    return cancellable_chat(request, stop, timeout=deadline, cancelled=cancelled)
+
+
 def chat(profile: ModelProfile, instruction: str, data: dict, stop=lambda: False, input_percent=50) -> str:
     profile.validate()
     _cancel(stop)
@@ -96,32 +162,23 @@ def chat(profile: ModelProfile, instruction: str, data: dict, stop=lambda: False
     if limits.output_limit and (profile.output_limit or known_deepseek):
         available = limits.context_limit - estimated_size - 256 if limits.context_limit else limits.output_limit
         body["max_tokens"] = min(limits.output_limit, max(1, available))
-    def request():
-        response = requests.post(
-            profile.base_url.rstrip("/") + "/chat/completions",
-            headers={"Authorization": f"Bearer {profile.api_key.strip()}", "Content-Type": "application/json"},
-            json=body, timeout=(15, 300),
-        )
-        try:
-            if not response.ok:
-                # Avoid reflecting server bodies that may contain credentials or document contents.
-                raise RuntimeError(tr('大模型请求失败：HTTP {arg0}。请检查接口、模型、额度和网络。', arg0=response.status_code))
-            try:
-                choice = response.json()["choices"][0]
-                content = choice["message"]["content"]
-            except (KeyError, IndexError, TypeError, ValueError) as exc:
-                raise RuntimeError(tr('大模型响应缺少 choices[0].message.content。')) from exc
-            if choice.get("finish_reason") == "length":
-                raise ResponseTooLong(tr('大模型输出被截断或过滤，请减小分段长度或更换模型。'))
-            if choice.get("finish_reason") == "content_filter":
-                raise RuntimeError(tr('大模型输出被截断或过滤，请减小分段长度或更换模型。'))
-            if not isinstance(content, str) or not content.strip():
-                raise RuntimeError(tr('大模型返回空文本。'))
-            return content.strip()
-
-        finally:
-            _close_response(response)
-    return cancellable_call(request, stop, cancelled=ProcessingCancelled)
+    result = chat_completion(
+        profile.base_url.rstrip("/") + "/chat/completions",
+        headers={"Authorization": f"Bearer {profile.api_key.strip()}", "Content-Type": "application/json"},
+        body=body, timeout=(15, 300), stop=stop, cancelled=ProcessingCancelled,
+    )
+    try:
+        choice = result["choices"][0]
+        content = choice["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise RuntimeError(tr('大模型响应缺少 choices[0].message.content。')) from exc
+    if choice.get("finish_reason") == "length":
+        raise ResponseTooLong(tr('大模型输出被截断或过滤，请减小分段长度或更换模型。'))
+    if choice.get("finish_reason") == "content_filter":
+        raise RuntimeError(tr('大模型输出被截断或过滤，请减小分段长度或更换模型。'))
+    if not isinstance(content, str) or not content.strip():
+        raise RuntimeError(tr('大模型返回空文本。'))
+    return content.strip()
 
 
 def json_reply(content: str) -> dict:

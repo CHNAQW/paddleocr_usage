@@ -16,7 +16,7 @@ class ProcessingPerformanceTests(unittest.TestCase):
         response = Mock(ok=True, status_code=503)
         response.json.return_value = {"choices": [{"message": {"content": "Complete translation"}}]}
         response.close.side_effect = OSError("socket cleanup failed")
-        with patch.object(lp.requests, "post", return_value=response):
+        with patch.object(lp.requests.Session, "post", return_value=response):
             self.assertEqual(lp.chat(profile, "Translate faithfully.", {"source": "Text"}), "Complete translation")
             response.ok = False
             with self.assertRaisesRegex(RuntimeError, "HTTP 503"):
@@ -94,7 +94,7 @@ class ProcessingPerformanceTests(unittest.TestCase):
         response.json.return_value = {"choices": [{"message": {"content": "OK"}, "finish_reason": "stop"}]}
         data = {"source": "中文 😀\n" * 1000}
         with patch.object(model_budget, "messages", wraps=model_budget.messages) as serialize, \
-                patch.object(lp.requests, "post", return_value=response) as post:
+                patch.object(lp.requests.Session, "post", return_value=response) as post:
             self.assertEqual(lp.chat(profile, "Translate faithfully.", data), "OK")
         serialize.assert_called_once_with("Translate faithfully.", data)
         self.assertEqual(post.call_args.kwargs["json"]["max_tokens"], 8000)

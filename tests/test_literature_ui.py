@@ -749,7 +749,7 @@ class DesktopLayoutTests(unittest.TestCase):
                 response = Mock(ok=True)
                 response.json.return_value = {"choices": [{"message": {"content": content}, "finish_reason": "stop"}]}
                 responses.append(response)
-            with patch.object(lp.requests, "post", side_effect=responses) as post, \
+            with patch.object(lp.requests.Session, "post", side_effect=responses) as post, \
                     patch.object(lp.requests, "get", return_value=Mock(status_code=404)), \
                     patch.object(lp.requests, "put", return_value=Mock(status_code=201)) as put, \
                     patch("literature_ui.messagebox.showinfo"):

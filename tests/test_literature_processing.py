@@ -275,10 +275,66 @@ class TranslationTests(unittest.TestCase):
 
 
 class ChatTests(unittest.TestCase):
+    def deepseek(self, lines):
+        response = Mock(ok=True, headers={"Content-Type": "text/event-stream; charset=utf-8"})
+        response.iter_lines.return_value = lines
+        return response
+
+    def test_deepseek_stream_keeps_only_complete_answer_and_sends_one_request(self):
+        response = self.deepseek([
+            b": keep-alive", b"",
+            b'data: {"choices":[{"delta":{"role":"assistant","reasoning_content":"private"}}]}',
+            b'data: {"choices":[{"delta":{"content":null},"finish_reason":null}]}',
+            'data: {"choices":[{"delta":{"content":"译文"}}]}'.encode(),
+            b'data: {"choices":[{"delta":{"content":"."},"finish_reason":"stop"}]}',
+            b'data: {"choices":[],"usage":{"total_tokens":42}}',
+            b"data: [DONE]",
+        ])
+        profile = lp.ModelProfile("https://api.deepseek.com/v1", "fixture", "model")
+        with patch.object(lp.requests.Session, "post", return_value=response) as post:
+            self.assertEqual(lp.chat(profile, "translate", {}), "译文.")
+        post.assert_called_once()
+        self.assertTrue(post.call_args.kwargs["json"]["stream"])
+        self.assertTrue(post.call_args.kwargs["stream"])
+        response.close.assert_called_once()
+
+    def test_deepseek_review_parses_complete_streamed_json(self):
+        import paddleocr_pdf_to_md_gui as app
+
+        response = self.deepseek([
+            b"data: " + json.dumps({"choices": [{"delta": {"content": '{"has_problem":'}}]}).encode(),
+            b'data: {"choices":[{"delta":{"content":"false}"},"finish_reason":"stop"}]}',
+            b"data: [DONE]",
+        ])
+        with patch.object(lp.requests.Session, "post", return_value=response) as post:
+            report = app.review_markdown_with_llm("text", "file.md", "https://api.deepseek.com", "fixture", "model")
+        self.assertFalse(report["hasProblem"])
+        self.assertEqual(post.call_args.kwargs["json"]["response_format"], {"type": "json_object"})
+        self.assertTrue(post.call_args.kwargs["json"]["stream"])
+
+    def test_broken_or_filtered_stream_never_publishes_partial_text_or_replays_request(self):
+        first = b'data: {"choices":[{"delta":{"content":"partial"}}]}'
+        done = b"data: [DONE]"
+        profile = lp.ModelProfile("https://api.deepseek.com", "fixture", "model")
+        for tail, error in [
+                ([], RuntimeError), ([done], RuntimeError),
+                ([b'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}'], RuntimeError),
+                ([b'data: {"error":{"message":"private document"}}', done], RuntimeError),
+                ([b'data: malformed', done], RuntimeError),
+                ([b'data: {"choices":[{"delta":{},"finish_reason":"content_filter"}]}', done], RuntimeError),
+                ([b'data: {"choices":[{"delta":{},"finish_reason":"length"}]}', done], lp.ResponseTooLong)]:
+            response = self.deepseek([first, *tail])
+            with self.subTest(tail=tail), patch.object(lp.requests.Session, "post", return_value=response) as post:
+                with self.assertRaises(error) as raised:
+                    lp.chat(profile, "translate", {})
+                self.assertNotIn("private document", str(raised.exception))
+                post.assert_called_once()
+                response.close.assert_called_once()
+
     def test_truncated_response_is_rejected(self):
         response = Mock(ok=True)
         response.json.return_value = {"choices": [{"finish_reason": "length", "message": {"content": "partial"}}]}
-        with patch.object(lp.requests, "post", return_value=response):
+        with patch.object(lp.requests.Session, "post", return_value=response):
             with self.assertRaisesRegex(RuntimeError, "截断"):
                 lp.chat(lp.ModelProfile("https://example.invalid/v1", "key", "model"), "translate", {})
 
@@ -286,7 +342,7 @@ class ChatTests(unittest.TestCase):
         response = Mock(ok=True)
         response.json.return_value = {"choices": [{"finish_reason": "stop", "message": {"content": "OK"}}]}
         profile = lp.ModelProfile("https://example.invalid/custom/", "key", "endpoint-id")
-        with patch.object(lp.requests, "post", return_value=response) as post:
+        with patch.object(lp.requests.Session, "post", return_value=response) as post:
             self.assertEqual(lp.chat(profile, "translate", {"source": "document"}), "OK")
         self.assertEqual(post.call_args.args[0], "https://example.invalid/custom/chat/completions")
         body = post.call_args.kwargs["json"]

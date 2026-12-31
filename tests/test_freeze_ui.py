@@ -265,7 +265,7 @@ class InterfaceResponsivenessTests(unittest.TestCase):
             release.wait(5)
             closed.set()
 
-        response = Mock(ok=True, close=close)
+        response = Mock(ok=True, close=close, headers={'Content-Type': 'application/json'})
         response.json.return_value = {'choices': [{'message': {'content': '{"has_problem": false}'}}]}
         markdown = 'Readable OCR text. ' * 160
         done = {'data': {'state': 'done', 'pageCount': 1, 'markdown': {'text': markdown}}}
@@ -273,10 +273,11 @@ class InterfaceResponsivenessTests(unittest.TestCase):
             with patch.object(application, 'submit_document_job_with_retry',
                               return_value={'data': {'jobId': 'fixture-job'}}) as submit, \
                     patch.object(application, 'poll_job_with_retries', return_value=done), \
-                    patch.object(application.requests, 'post', return_value=response), \
+                    patch.object(application.requests.Session, 'post', return_value=response), \
                     patch.object(application.messagebox, 'askyesno', return_value=True):
                 self.app.start_btn.invoke()
                 self.pump(entered.is_set)
+                response.json.assert_called_once()
                 self.app.notebook.select(1)
                 self.root.update()
                 self.assertTrue(self.app.stop_btn.winfo_ismapped())
